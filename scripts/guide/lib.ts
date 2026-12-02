@@ -1,11 +1,17 @@
-import { mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import assert from "node:assert/strict";
+import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { Bidi } from "../../test/perf/bidi.ts";
 
 export const ROOT = join(import.meta.dir, "..", "..");
 const CLI = join(ROOT, "src", "cli.ts");
-export const OUT = join(ROOT, "docs", "guide");
+export const OUT = resolve(process.env.GUIDE_OUT ?? join(ROOT, "docs", "guide"));
+const SCRATCH = resolve(process.env.GUIDE_SCRATCH ?? join(ROOT, "perf-out", "guide"));
+mkdirSync(SCRATCH, { recursive: true });
+const fresh = (name: string) => mkdtempSync(join(SCRATCH, name));
+const evidence = (entry: object) => {
+  if (process.env.GUIDE_EVIDENCE) appendFileSync(process.env.GUIDE_EVIDENCE, `${JSON.stringify(entry)}\n`);
+};
 const env = { ...process.env, GIT_AUTHOR_NAME: "demo", GIT_AUTHOR_EMAIL: "demo@example.com", GIT_COMMITTER_NAME: "demo", GIT_COMMITTER_EMAIL: "demo@example.com" };
 
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -35,11 +41,10 @@ async function firstMatch(stream: ReadableStream<Uint8Array>, re: RegExp, ms: nu
 }
 
 export class Demo {
-  // A fixed path: the shots show it.
-  readonly repo = Demo.fresh(join(tmpdir(), "stet-guide", "shop"));
+  private readonly owned = fresh("repository-");
+  readonly repo = Demo.fresh(join(this.owned, "shop"));
 
   private static fresh(dir: string): string {
-    rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
     return realpathSync(dir);
   }
@@ -69,7 +74,7 @@ export class Demo {
     this.git("checkout", "-q", "-b", "feature");
   }
   dispose() {
-    rmSync(this.repo, { recursive: true, force: true });
+    rmSync(this.owned, { recursive: true, force: true });
   }
 }
 
@@ -122,7 +127,14 @@ export class Page {
   async waitFor(expr: string, ms = 8000) {
     const v = await this.b.eval(`new Promise(r => { const end = Date.now() + ${ms}; const t = () => { let v; try { v = ${expr}; } catch { v = null; } if (v || Date.now() > end) r(v ?? null); else setTimeout(t, 50); }; t(); })`);
     if (!v) throw new Error(`timed out after ${ms}ms waiting for: ${expr}`);
+    evidence({ kind: "wait", expression: expr, passed: true });
     return v;
+  }
+  async check(expr: string, message: string) {
+    const result = await this.eval(expr);
+    evidence({ kind: "check", message, passed: result === true });
+    assert.equal(result, true, message);
+    console.log(`  ✓ ${message}`);
   }
   eval(expr: string) {
     return this.b.eval(expr);
@@ -153,9 +165,13 @@ export class Page {
     return this.b.eval(`(() => { const c = document.querySelector(${JSON.stringify(container)}); if (!c) return null; const hits = []; const walker = document.createTreeWalker(c.shadowRoot, 4); for (let n = walker.nextNode(); n; n = walker.nextNode()) { const i = n.nodeValue.indexOf(${JSON.stringify(text)}); if (i >= 0) { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + ${text.length}); const b = r.getBoundingClientRect(); if (b.width) hits.push({ x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height) }); } } return ${last ? "hits[hits.length - 1]" : "hits[0]"} ?? null; })()`);
   }
   async shot(name: string, notes: Note[]) {
+    await this.waitFor(`!document.querySelector('.view-fade')`);
     await this.b.eval(ANNOTATE);
     await this.b.eval(`__annotate(${JSON.stringify(notes)}); true`);
     await this.sleep(300);
+    const bounds = await this.b.eval(`(() => [...document.querySelectorAll('#__ann > div')].map(e => { const r = e.getBoundingClientRect(); return { text: e.textContent, fits: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }))()`);
+    evidence({ kind: "screenshot", name, bounds });
+    assert.ok(bounds.every((b: { fits: boolean }) => b.fits), `${name}: annotation outside viewport: ${JSON.stringify(bounds.filter((b: { fits: boolean }) => !b.fits))}`);
     await this.b.screenshot(join(OUT, name));
     await this.b.eval(`document.getElementById("__ann")?.remove(); true`);
   }
@@ -164,9 +180,7 @@ export class Page {
 /** Serves the demo repository and opens it in headless Firefox at 1920×1080. */
 export async function withBrowser(demo: Demo, fn: (p: Page) => Promise<void>) {
   const server = Bun.spawn(["bun", CLI, "serve", "--json"], { cwd: demo.repo, env, stdout: "pipe", stderr: "ignore" });
-  const prof = join(ROOT, "perf-out", "guide-prof");
-  rmSync(prof, { recursive: true, force: true });
-  mkdirSync(prof, { recursive: true });
+  const prof = fresh("firefox-");
   const firefox = Bun.spawn(["firefox", "--headless", "--no-remote", "--profile", prof, `--remote-debugging-port=${9600 + Math.floor(Math.random() * 90)}`], { stdout: "ignore", stderr: "pipe" });
   let b: Bidi | undefined;
   try {
@@ -178,11 +192,14 @@ export async function withBrowser(demo: Demo, fn: (p: Page) => Promise<void>) {
     await fn(new Page(b, url));
   } finally {
     try {
-      if (b) await b.quit();
-      await Promise.race([firefox.exited, Bun.sleep(3000)]);
-      if (firefox.exitCode === null) firefox.kill();
-      await firefox.exited;
-      rmSync(prof, { recursive: true, force: true });
+      try {
+        if (b) await b.quit();
+      } finally {
+        await Promise.race([firefox.exited, Bun.sleep(3000)]);
+        if (firefox.exitCode === null) firefox.kill();
+        await firefox.exited;
+        rmSync(prof, { recursive: true, force: true });
+      }
     } finally {
       if (server.exitCode === null) server.kill();
       await server.exited;
@@ -192,13 +209,12 @@ export async function withBrowser(demo: Demo, fn: (p: Page) => Promise<void>) {
 
 /** Renders HTML pages to PNG files in headless Firefox: demo pictures for a diff. Returns what `measure` gives on each page. */
 export async function renderPngs(pages: { html: string; w: number; h: number; to: string; dpr?: number; measure?: string }[]): Promise<unknown[]> {
-  const prof = join(ROOT, "perf-out", "guide-mock-prof");
-  rmSync(prof, { recursive: true, force: true });
-  mkdirSync(prof, { recursive: true });
+  const prof = fresh("render-");
   const firefox = Bun.spawn(["firefox", "--headless", "--no-remote", "--profile", prof, `--remote-debugging-port=${9500 + Math.floor(Math.random() * 90)}`], { stdout: "ignore", stderr: "pipe" });
+  let b: Bidi | undefined;
   try {
     const ws = await firstMatch(firefox.stderr as ReadableStream<Uint8Array>, /WebDriver BiDi listening on (ws:\/\/\S+)/, 30_000);
-    const b = await Bidi.connect(`${ws}/session`);
+    b = await Bidi.connect(`${ws}/session`);
     const out: unknown[] = [];
     for (const p of pages) {
       await b.viewport(p.w, p.h, p.dpr);
@@ -208,10 +224,15 @@ export async function renderPngs(pages: { html: string; w: number; h: number; to
       mkdirSync(dirname(p.to), { recursive: true });
       await b.screenshot(p.to);
     }
-    await b.close();
     return out;
   } finally {
-    firefox.kill();
-    rmSync(prof, { recursive: true, force: true });
+    try {
+      if (b) await b.quit();
+    } finally {
+      await Promise.race([firefox.exited, Bun.sleep(3000)]);
+      if (firefox.exitCode === null) firefox.kill();
+      await firefox.exited;
+      rmSync(prof, { recursive: true, force: true });
+    }
   }
 }

@@ -65,8 +65,28 @@ repositories, in headless Firefox. After a UI change, retake the sections it tou
 ```bash
 bun run guide              # all of them
 bun run guide images       # one section: check-claim, tests, commits, conversation, order, navigation,
-                           # versions, images, markdown, live, viewed, publication, thread-history
+                           # versions, images, markdown, live, viewed, publication, thread-history,
+                           # review-round, agent-guide, provenance, message-links
 ```
+
+Captures exercise the real UI on disposable repositories, assert the relevant states and check that
+annotation text fits the viewport. They use unique fixture/profile directories below `perf-out/guide/`
+and close their own browser and server. Run Firefox checks serially.
+
+To audit without overwriting the canonical images:
+
+```bash
+mkdir -p perf-out/guide-audit
+GUIDE_OUT="$PWD/perf-out/guide-audit" \
+GUIDE_SCRATCH="$PWD/perf-out/guide-scratch" \
+GUIDE_EVIDENCE="$PWD/perf-out/guide-audit/evidence.jsonl" bun run guide
+```
+
+`GUIDE_OUT` selects the image directory, `GUIDE_SCRATCH` the disposable fixture/profile parent, and
+`GUIDE_EVIDENCE` optionally records successful browser waits, assertions and annotation bounds.
+Inspect the images at full size: a passing scenario does not prove a callout points to the right
+control or leaves its target readable. Keep the useful retakes and update the manual’s contents when
+adding a section. `bun run typecheck` checks the capture scripts too.
 
 ## Releases
 

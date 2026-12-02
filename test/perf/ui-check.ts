@@ -10,7 +10,7 @@ import { SIDE_FLOOR, sideCeiling } from "../../src/ui/side.ts";
 
 const ROOT = join(import.meta.dir, "..", "..");
 const CLI = join(ROOT, "src", "cli.ts");
-const OUT = join(ROOT, "perf-out");
+const OUT = process.env.STET_UI_CHECK_OUT ?? join(ROOT, "perf-out");
 const LIMIT_MIN = 10;
 const env = { ...process.env, GIT_AUTHOR_NAME: "ui", GIT_AUTHOR_EMAIL: "ui@example.com", GIT_COMMITTER_NAME: "ui", GIT_COMMITTER_EMAIL: "ui@example.com" };
 
