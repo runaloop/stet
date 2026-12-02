@@ -628,6 +628,7 @@ a.commit-msg:hover .subject { text-decoration: underline; }
 .md [data-spot]::after { content: attr(data-spot); position: absolute; top: 0; right: 0; z-index: 1; padding: 0 6px; border-radius: 0 3px 0 4px; font: 700 11px/18px var(--sans); color: light-dark(#fff, #1a0d14); background: var(--spot); pointer-events: none; }
 .md :is(.md-changed, .md-thread):not(tr, thead, tbody) { position: relative; }
 .md :is(.md-changed, .md-thread):not(tr, thead, tbody)::before { content: ""; position: absolute; top: 0; bottom: 0; left: -11px; width: 3px; border-radius: 2px; background: var(--md-bar); }
+.md .md-changed[data-joined-bar]::before { top: var(--md-bar-top); }
 .md li:is(.md-changed, .md-thread) { box-shadow: calc(-2em - 8px) 0 0 var(--md-mark); }
 .md li:is(.md-changed, .md-thread)::before { left: calc(-2em - 11px); }
 .md :is(tr, thead, tbody):is(.md-changed, .md-thread) { box-shadow: none; }

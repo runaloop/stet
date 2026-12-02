@@ -55,6 +55,7 @@ import {
   peek,
   spotThread,
 } from "../compare.ts";
+import { bindContextBars } from "../lib/context-bars.ts";
 import { MARK_CSS, paintMarks } from "../lib/marks.ts";
 import { CHUNK, expansionOf, newLineOf, textLines, withSpan, type Reveal } from "../../src/ui/reveal.ts";
 import { rowPosition, type Cursor, type LineRange, type Seen } from "../../src/ui/cursor.ts";
@@ -922,6 +923,10 @@ export function CompareView({ from, to }: { from: string; to: string }) {
     cv.config.overscrollSize = 1600;
     cv.setup(host.current);
     view.current = cv;
+    const unbindBars = bindContextBars(host.current, (file) => {
+      const item = cv.getRenderedItems().find((r) => r.element === file);
+      return item?.type === "diff" ? item.instance : undefined;
+    }, footer);
 
     let frame = 0;
     const spy = () => {
@@ -963,6 +968,7 @@ export function CompareView({ from, to }: { from: string; to: string }) {
       for (const r of cv.getRenderedItems()) paintMarks(r.element, marksFor(r.id));
     });
     return () => {
+      unbindBars();
       stopPaint();
       unsubscribe();
       cancelAnimationFrame(frame);

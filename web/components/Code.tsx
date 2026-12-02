@@ -15,6 +15,7 @@ import { getOrCreateWorkerPoolSingleton, type WorkerPoolManager } from "@pierre/
 import type { ComponentChild } from "preact";
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { bindContextBars } from "../lib/context-bars.ts";
 import { MARK_CSS, paintMarks } from "../lib/marks.ts";
 import type { LineMark } from "../../src/ui/marks.ts";
 import { plusLines } from "../plus.ts";
@@ -152,7 +153,9 @@ export function DiffView<M>(props: DiffViewProps<M>) {
       else own(hunk, direction, count);
     };
     inst.current = fd;
+    const unbindBars = bindContextBars(host.current!, (file) => painted.current === file ? fd : undefined);
     return () => {
+      unbindBars();
       fd.cleanUp();
       inst.current = null;
       if (host.current) host.current.innerHTML = "";

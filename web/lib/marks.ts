@@ -7,6 +7,10 @@ const HIT = "stet-hit";
 const HIT_CURRENT = "stet-hit-current";
 
 export const MARK_CSS = `
+[data-separator][data-expand-index] { cursor: pointer; }
+[data-expand-index] [data-separator-content] { justify-content: center; }
+[data-deletions] [data-gutter] [data-expand-index] [data-separator-wrapper] { width: 100cqi; }
+[data-overflow="wrap"] [data-deletions] [data-gutter] { z-index: 4; }
 /* pierre's 1fr grows a column to its widest annotation, and a wrapped line lets the other column shrink to 1ch */
 [data-diff][data-overflow="wrap"], [data-file][data-overflow="wrap"] { --diffs-code-grid: var(--diffs-grid-number-column-width) minmax(0, 1fr); }
 /* an image or rendered Markdown of the diff is a file item whose one empty line only carries the viewer */

@@ -3425,6 +3425,85 @@ try {
       await b.send("script.removePreloadScript", { script: preload.script });
     }
 
+    // A continuous addition across paragraph and list spacing, interrupted by an unchanged list item.
+    {
+      const path = "added-blocks.md";
+      const snapshot = (source: string) => {
+        writeFileSync(join(repo, path), source + "\n");
+        run(repo, ["git", "add", path]);
+        return JSON.parse(run(repo, ["bun", CLI, "version", "create", "--json"])).version.number;
+      };
+      const from = snapshot("# Changes\n\nThe list follows.\n\n- Existing item");
+      const to = snapshot("# Changes\n\nFirst paragraph.\n\nSecond paragraph.\n\nThe list follows.\n\n- First item\n- A second item that " + "wraps over several lines ".repeat(10) + "\n- Existing item\n- Last addition");
+      const review = JSON.parse(run(repo, ["bun", CLI, "status", "--json"])).review.id;
+      await b.navigate(`${url.split("#")[0]}#/compare/${from}..${to}?review=${review}&file=${path}`);
+      const view = `document.querySelector('.md-view[data-file="${path}"]')`;
+      await waitFor(`${view}?.querySelector(".md-cell li") && !document.querySelector(".view-fade")`, 10000);
+      for (const mode of ["split", "unified"]) {
+        const active = `${view}?.matches(".${mode === "split" ? "md-split" : "md-one"}")`;
+        if (!(await b.eval(active))) await b.eval(`[...document.querySelectorAll(".compare-head .btn")].find(e => e.textContent === "${mode}").click(); true`);
+        await waitFor(`${active} && !document.querySelector(".view-fade")`, 10000);
+        const bars = await b.eval(`(() => {
+          const nodes = [...${view}.querySelectorAll('.md-cell[data-side="new"] :is(p, li):not(.md-gap)')];
+          return nodes.map((el, i) => {
+            const bar = getComputedStyle(el, "::before");
+            if (bar.content === "none") return "plain";
+            const top = parseFloat(bar.top);
+            if (top === 0) return "start";
+            return i && el.getBoundingClientRect().top + top <= nodes[i - 1].getBoundingClientRect().bottom ? "joined" : "gap";
+          });
+        })()`);
+        check(`${mode}: added paragraphs and list items share a bar until the unchanged item`,
+          JSON.stringify(bars) === JSON.stringify(["start", "joined", "plain", "start", "joined", "plain", "start"]), bars);
+      }
+    }
+
+    // One edit between two long stretches of unchanged code, with the bottom of the file initially on screen.
+    {
+      const file = join(repo, "src/ContextBars.kt");
+      const source = Array.from({ length: 480 }, (_, i) => `val line${i + 1} = ${i + 1}`);
+      const snapshot = () => {
+        writeFileSync(file, source.join("\n") + "\n");
+        run(repo, ["git", "add", "src/ContextBars.kt"]);
+        return JSON.parse(run(repo, ["bun", CLI, "version", "create", "--json"])).version.number;
+      };
+      const from = snapshot();
+      source[219] = "val line220 = 0";
+      const to = snapshot();
+      const review = JSON.parse(run(repo, ["bun", CLI, "status", "--json"])).review.id;
+      await b.navigate(`${url.split("#")[0]}#/compare/${from}..${to}?review=${review}`);
+      const root = `[...document.querySelectorAll(".codeview-host diffs-container")].find(c => c.shadowRoot.querySelector('[data-line="220"]'))?.shadowRoot`;
+      const lineY = `(${root})?.querySelector('[data-line="220"]')?.getBoundingClientRect().top`;
+      await waitFor(`${lineY} && !document.querySelector(".view-fade")`, 8000);
+      for (const layout of ["split", "unified"]) {
+        const mode = `(${root})?.querySelector("[data-diff-type]")?.getAttribute("data-diff-type")`;
+        if (await b.eval(mode) !== layout) await keys(" ", "u", "d");
+        await waitFor(`${mode} === "${layout}"`);
+        for (const [edge, fraction, revealed] of [["first", 0.85, 216], ["last", 0.25, 224]] as const) {
+          const bar = `(${root})?.querySelector('[data-expand-index][data-separator-${edge}]')`;
+          const point = await b.eval(`(() => {
+            const el = ${bar};
+            if (!el) return null;
+            const file = el.getRootNode().host.getBoundingClientRect();
+            const rect = el.getBoundingClientRect();
+            return { x: Math.round(file.left + file.width * ${fraction}), y: Math.round(rect.top + rect.height / 2) };
+          })()`);
+          const before = await b.eval(lineY);
+          const all = layout === "unified" && edge === "first";
+          if (all) await b.send("input.performActions", { context: b.context, actions: [{ type: "key", id: "kbd", actions: [{ type: "keyDown", value: KEY.Shift }] }] });
+          if (point) await pointer([{ type: "pointerMove", ...point }, { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }]);
+          if (all) await b.send("input.releaseActions", { context: b.context });
+          const opened = await waitFor(`!!(${root})?.querySelector('[data-line="${revealed}"]')`, 2000);
+          await sleep(250);
+          const after = await b.eval(lineY);
+          const scrollTop = await b.eval('document.querySelector(".codeview-host").scrollTop');
+          check(`${layout}: clicking the empty part of the ${edge} context bar reveals lines and keeps the edit in place`,
+            !!opened && typeof after === "number" && typeof before === "number" && Math.abs(after - before) <= 1 &&
+            (!all || scrollTop > 2000), { point, opened, before, after, scrollTop });
+        }
+      }
+    }
+
   } catch (e) {
     check("script ran to the end", false, (e as Error).message);
     await b.screenshot(join(OUT, "shots", "ui-check-error.png")).catch(() => null);

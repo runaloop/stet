@@ -260,6 +260,46 @@ function lineUp(g: HTMLElement): void {
   }
 }
 
+/** Extend the next green bar across the actual space between consecutive paragraphs or list items. */
+function joinAddedBars(grid: HTMLElement, split: boolean): void {
+  const joins = new Map<HTMLElement, number>();
+  let previous: { left: number; bottom: number } | null = null;
+  const visit = (node: Node) => {
+    if (node.nodeType === Node.TEXT_NODE && !node.textContent?.trim()) return;
+    if (node instanceof HTMLElement && !node.matches(".md-removed, .md-thread-spot, .md-gap")) {
+      if (node.matches("p.md-changed, li.md-changed")) {
+        const rect = node.getBoundingClientRect();
+        const left = rect.left + parseFloat(getComputedStyle(node, "::before").left);
+        if (previous && Math.abs(previous.left - left) < 0.5 && rect.top >= previous.bottom - 0.5) {
+          // Overlap the rounded ends by their diameter so the join is solid across its full width.
+          joins.set(node, previous.bottom - rect.top - 4);
+        }
+        previous = { left, bottom: rect.bottom };
+        return;
+      }
+      if (node.matches("ul, ol, li, blockquote, .md-cell:not(.md-empty)")) {
+        for (const child of node.childNodes) visit(child);
+        return;
+      }
+    }
+    previous = null;
+  };
+  for (const cell of grid.children) {
+    if (split && cell.getAttribute("data-side") === "old") continue;
+    if (cell.matches('.md-cell[data-side="new"]')) visit(cell);
+    else previous = null;
+  }
+  for (const el of grid.querySelectorAll<HTMLElement>("[data-joined-bar]")) {
+    if (joins.has(el)) continue;
+    delete el.dataset.joinedBar;
+    el.style.removeProperty("--md-bar-top");
+  }
+  for (const [el, top] of joins) {
+    el.dataset.joinedBar = "";
+    el.style.setProperty("--md-bar-top", `${top}px`);
+  }
+}
+
 /** The slot a broken table or list keeps right under the row or item of `el`, as a way to put a box there. */
 function slotFor(el: HTMLElement): ((_: HTMLElement, box: HTMLElement) => void) | null {
   const unit = unitOf(el);
@@ -668,6 +708,7 @@ export function RenderedMarkdown({ file, id = file, fd, old, now, split: splitWa
       if (!g.isConnected || !g.clientWidth) return;
       alignColumns(g);
       if (split) lineUp(g);
+      joinAddedBars(g, split);
     };
     let frame = 0;
     const again = () => {
@@ -675,12 +716,7 @@ export function RenderedMarkdown({ file, id = file, fd, old, now, split: splitWa
       frame = requestAnimationFrame(measure);
     };
     measure();
-    let width = g.clientWidth;
-    const resized = new ResizeObserver(() => {
-      if (g.clientWidth === width) return;
-      width = g.clientWidth;
-      again();
-    });
+    const resized = new ResizeObserver(again);
     resized.observe(g);
     // a card or a comment box under a row grows (a reply, typing): the slot facing it grows with it
     const filled = new ResizeObserver(again);
@@ -692,7 +728,7 @@ export function RenderedMarkdown({ file, id = file, fd, old, now, split: splitWa
       filled.disconnect();
       g.removeEventListener("load", again, true);
     };
-  }, [layout, split, placedKey, pendingKey]);
+  }, [layout, split, placedKey, pendingKey, spot?.id]);
 
   const [hover, setHover] = useState<{ stop: number; side: MdSide; top: number; left: number } | null>(null);
 
