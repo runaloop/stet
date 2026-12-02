@@ -1,22 +1,28 @@
 # Guide
 
-Where to click, with arrows. The screenshots are taken on small demo repositories; how to retake them is in
+Where to click in the web UI, with arrows. The screenshots are taken on small demo repositories; how to retake them is in
 [CONTRIBUTING.md](../../CONTRIBUTING.md#guide-screenshots). Every key and panel is listed in the
-[UI reference](../ui.md).
+[UI reference](../ui.md). For the experimental terminal UI and CLI setup, see the
+[README](../../README.md#cli).
 
 - [Navigation](#navigation)
+- [Drafts, resolve with a message, and approval](#drafts-resolve-with-a-message-and-approval)
 - [Which code: from and to](#which-code-from-and-to)
 - [Many versions](#many-versions)
+- [The agent’s guide to a version](#the-agents-guide-to-a-version)
 - [Viewed files and your last pass](#viewed-files-and-your-last-pass)
 - [Images](#images)
 - [Markdown](#markdown)
 - [Git state and fresh data](#git-state-and-fresh-data)
 - [Test files that only add code are folded](#test-files-that-only-add-code-are-folded)
 - [Check the agent's claim without leaving the thread](#check-the-agents-claim-without-leaving-the-thread)
+- [Where a fix came from](#where-a-fix-came-from)
+- [Ask for old code back](#ask-for-old-code-back)
 - [Compare commits](#compare-commits)
 - [Long conversations](#long-conversations)
 - [Replaced and deleted code](#replaced-and-deleted-code)
 - [Files are ordered by kind](#files-are-ordered-by-kind)
+- [Authorize one exact commit](#authorize-one-exact-commit)
 
 ## Navigation
 
@@ -31,6 +37,38 @@ selected lines, or `Space g Y`, copies a link that opens the Changes page at exa
 ![The thread page: other threads, the timeline, back to the changes](navigation-3.png)
 
 ![Space s k finds a key by what it does](navigation-4.png)
+
+On a thread page, click the code (or press `V` or `i`) to give it the keys: a blue frame marks the focus.
+Then `j` / `k` move over its lines; `Esc` leaves the selection, comment box and code focus in that order.
+Outside the code, the same keys move between threads and messages. `r` goes to the reply box.
+
+The ⇄ button between code and messages (or `Space u l`) puts the conversation on the other side of the
+code. Drag the borders to resize columns; `Space u L` restores their default order and widths.
+
+## Drafts, resolve with a message, and approval
+
+Select lines and add a comment with **Save draft** (or `Ctrl+Enter`). It is saved on disk, but the agent
+cannot see it until you submit the review. **Send now** sends that one comment immediately instead.
+
+When the agent only needs your go-ahead, open **Resolve with message** beside **Resolve** (or
+`Space r x`), write the instruction and save it. The thread stays open while the message is a draft.
+
+![A final instruction saved through Resolve with message on the thread page](review-resolve.png)
+
+Press `S` to open **Drafts**. Review the comments and optional summary; **Request changes** sends them
+all to the agent. A message marked **✓ resolves the thread** closes its discussion when sent, and the
+agent receives it as an instruction to carry out. Its later `question` or `disagree` reopens the thread.
+The checkbox below the buttons can ask the agent for a guide to the next version, even when guides are off.
+
+![Drafts distinguishes an instruction that resolves its thread from ordinary review comments](review-drafts.png)
+
+When the version is ready, **Approve vN** records code approval. With drafts, it asks whether to send
+them as nits or request another round; with other open threads, it asks whether to leave them open or
+resolve them. `S` on Drafts requests changes when there are drafts and approves when there are none.
+The header records **approved at vN** and says **changed after** when newer code arrives.
+Approval leaves the review open and grants no publication permission.
+
+![The Round page retains the exact approved version in its header](review-approved.png)
 
 ## Which code: from and to
 
@@ -74,6 +112,37 @@ ones matter most, so nothing old is allowed to push them away:
 ![A thread's timeline folds the quiet versions](versions-many-3.png)
 
 ![Versions by round on the Round page](versions-many-4.png)
+
+## The agent’s guide to a version
+
+Experimental: when a version has the agent’s guide, **Guide** next to **Diff** (or `Space u g`) shows
+its explanation as numbered steps, each followed by the actual code or rendered Markdown it names.
+Read the step, check its lines, and comment there as in the Diff: click **+**, or put the cursor on a line and press `i`, write the
+comment and save the draft. **Not in the guide** lists changed files no step names; check those too.
+
+![The Guide tab, steps with their actual lines, and changed files not covered by a step](agent-guide-1.png)
+
+**open in Diff** above the lines opens that exact file and range in the full comparison, highlighted.
+The draft stays on its real lines. `}` / `{` walk the steps, `za` folds their code, and `Esc` returns
+to the Diff. Each tab keeps its own scroll and cursor.
+
+![A step opened in the full Diff at its exact lines](agent-guide-2.png)
+
+The agent supplies the guide with `stet version create --guide /path/to/guide.md`. For example:
+
+```markdown
+# Review the price cache
+
+1. Check the lifetime and the monotonic clock.
+   src/PriceCache.ts:1-2
+2. Check the explanation for readers.
+   docs/pricing.md:3
+```
+
+References must exist in that version; a path alone names the file’s whole change. `stet guide 1`
+prints the saved guide. By default the agent writes one for the first version and for rounds that
+changed more than the threads asked. **Guides in this repository: on | off** on Drafts changes that
+policy; **ask the agent for a guide to the next version** requests one for this round.
 
 ## Viewed files and your last pass
 
@@ -228,6 +297,32 @@ to the conversation and quote it in the reply.
 
 ![Search results, the file preview and the quote in the reply](check-claim-2.png)
 
+## Where a fix came from
+
+On the changed line, press `Space g b`: the box shows which version brought its current text, which
+review round it answered, and any related `fixed` or `answered` threads. A thread on the lines comes
+first; **(named)** means the reply named the file, and **(same file)** means a fix elsewhere in that
+file. These are clues to inspect, not proof that the fix is correct.
+
+The version link opens its change at those lines; the thread link opens its discussion. `Esc` or
+moving the cursor closes the box. It also works on a rendered Markdown block or a thread’s shown code.
+The agent can read the same provenance with `stet blame src/PriceCache.ts:5 --at 2`.
+
+![Blame connects a changed line with its version, round and fixed thread](blame-1.png)
+
+## Ask for old code back
+
+In a thread’s **Then** view, or **At step** on an older version, **Restore as in vN** asks the agent to
+put the thread’s original lines back exactly. To request another range, select the older lines; its
+comment box offers the same action. The old side of a comparison between versions offers it too.
+
+![The Then view offers the original commented line as a restore request](restore-1.png)
+
+Stet saves a draft containing the old text and version; it does not write the working tree. Check the
+request on **Drafts**, discard it if necessary, or submit the review to send it to the agent.
+
+![The Drafts page shows the exact text and source version of the restore request](restore-2.png)
+
 ## Compare commits
 
 **commits…** on the Changes page (or `Space g c`) lists the commits of the branch, newest first, with the
@@ -253,6 +348,18 @@ unfolds and highlights the message and scrolls to it. The timestamp is a link to
 ![A thread opens at the first new message](conversation-1.png)
 
 ![The message cursor and a folded message](conversation-2.png)
+
+Click a file reference such as `src/Clock.ts:1` in a message. This opens a preview over the thread’s code, at the snapshot of that message, while the discussion stays
+visible. **Copy link** in the message header and its timestamp point to that particular reply.
+
+![Locate a file reference and a message’s own permalink in the conversation](message-links-1.png)
+
+Read the version label: an old reply can show old code. **in vN** (here **in v2**) follows those lines in the newest
+version. Browser **Back**, `Ctrl+O` or `Esc` closes the preview; **Forward** opens it again.
+A deleted file opens its last available source and says the branch deletes it; an ambiguous basename
+opens the file finder. A message permalink unfolds and highlights its target reply.
+
+![The preview labels the message snapshot and offers the same lines in the latest version](message-links-2.png)
 
 ## Replaced and deleted code
 
