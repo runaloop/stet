@@ -27,6 +27,7 @@
     "@preact/signals": "2.11.2",
     "diff": "9.0.0",
     "markdown-it": "15.0.3",
+    "mermaid": "12.4.1",
     "preact": "10.29.8",
     "shiki": "4.4.3"
   },
