@@ -358,6 +358,8 @@ the reply box when nothing is new; the header of the messages counts them ("7 me
 goes to the first new one). Long messages you have already read fold to a few lines
 ([screenshots](guide/README.md#long-conversations)).
 
+In web comments and replies, a fenced `mermaid` block displays a diagram. Click the diagram to zoom in or fit it to the conversation again.
+
 ## Restore as in vN
 
 To get old code back exactly, select the lines where an older version shows them and press **↺ Restore as in v2**

@@ -6,7 +6,9 @@ import type { Round } from "../../src/ui/versions.ts";
 import { THREAD_REF } from "../../src/ui/strip.ts";
 import { fileRefs, type FileRef } from "../../src/ui/filerefs.ts";
 import { clipBox } from "../lib/fade.ts";
+import { diagramFences } from "../lib/message-diagrams.ts";
 import { link, threads } from "../state.ts";
+import { MessageDiagram } from "./MessageDiagram.tsx";
 
 export function Badge({ tone = "muted", children, title }: { tone?: string; children: ComponentChildren; title?: string }) {
   return <span class={`badge badge-${tone}`} title={title}>{children}</span>;
@@ -116,7 +118,7 @@ function withRefs(text: string, fileLink: FileLink | undefined, threads = true):
   return out;
 }
 
-export function Body({ text, fileLink }: { text: string; fileLink?: FileLink }) {
+function messageBlocks(text: string, fileLink: FileLink | undefined): ComponentChildren {
   const parts: ComponentChildren[] = [];
   const blocks = text.split(/```/);
   blocks.forEach((block, i) => {
@@ -131,7 +133,22 @@ export function Body({ text, fileLink }: { text: string; fileLink?: FileLink }) 
       </span>,
     );
   });
-  return <div class="body">{parts}</div>;
+  return parts;
+}
+
+export function Body({ text, fileLink }: { text: string; fileLink?: FileLink }) {
+  const blocks: ComponentChildren[] = [];
+  let start = 0;
+  for (const fence of diagramFences(text)) {
+    if (!fence.closed) continue;
+    blocks.push(messageBlocks(text.slice(start, fence.start), fileLink));
+    blocks.push(<MessageDiagram key={fence.start} source={fence.source}>
+      <pre class="body-code">{withRefs(fence.source, fileLink, false)}</pre>
+    </MessageDiagram>);
+    start = fence.end;
+  }
+  blocks.push(messageBlocks(text.slice(start), fileLink));
+  return <div class="body">{blocks}</div>;
 }
 
 export function Kbd({ children }: { children: ComponentChildren }) {
