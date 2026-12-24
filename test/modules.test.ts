@@ -1,10 +1,12 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import { join } from "node:path";
 import { help, main } from "../src/cli/commands.ts";
 import { builtConfig, configKeys, configValue, switchOf } from "../src/core/config.ts";
-import { openContext, type Ctx } from "../src/core/context.ts";
+import { notFound, openContext, type Ctx } from "../src/core/context.ts";
 import type { ModuleSpec } from "../src/core/module.ts";
 import { commandsOf, enabled, kindOf, orderPresets } from "../src/core/modules.ts";
-import { lists, withoutArg } from "../scripts/modules.ts";
+import { handleApi, type ServerState } from "../src/server/api.ts";
+import { available, lists, withoutArg } from "../scripts/modules.ts";
 import { ok, stet } from "./helpers/cli.ts";
 import { Fixture } from "./helpers/fixture.ts";
 
@@ -125,15 +127,75 @@ describe("a module's command", () => {
   });
 });
 
+describe("a module's endpoints", () => {
+  const notesApi: ModuleSpec = {
+    id: "notes",
+    label: "notes on files",
+    default: "on",
+    routes: [
+      { method: "GET", path: "/list", handle: async (ctx) => ({ setting: ctx.store.meta("modules.notes") ?? "unset" }) },
+      { method: "POST", path: "/note/:id", handle: async (_ctx, req, _url, p) => ({ id: p.id, body: await req.text() }) },
+      { method: "GET", path: "/missing", handle: async () => Promise.reject(notFound("that note")) },
+    ],
+  };
+  const state = (meta: Record<string, string>, modules: ModuleSpec[]): ServerState => ({ ctx: ctxWith(meta), defaultReview: null, pinnedNow: new Map(), pinning: new Map(), modules }) as ServerState;
+  const call = (meta: Record<string, string>, modules: ModuleSpec[], method: string, path: string, body?: string) =>
+    handleApi(state(meta, modules), new Request(`http://127.0.0.1:4000${path}`, { method, body }), new URL(path, "http://127.0.0.1:4000"));
+
+  test("are served under the module's id, after the core's routes, with parameters and errors as the core's", async () => {
+    const list = await call({}, [notesApi], "GET", "/api/notes/list");
+    expect(list.status).toBe(200);
+    expect(await list.json()).toEqual({ setting: "unset" });
+    expect(await (await call({ "modules.notes": "on" }, [notesApi], "GET", "/api/notes/list")).json()).toEqual({ setting: "on" });
+    expect(await (await call({}, [notesApi], "POST", "/api/notes/note/four%20two", "hello")).json()).toEqual({ id: "four two", body: "hello" });
+    expect((await call({}, [notesApi], "GET", "/api/notes/missing")).status).toBe(404);
+    expect((await call({}, [notesApi], "POST", "/api/notes/list")).status).toBe(404);
+    expect((await call({}, [notesApi], "GET", "/api/notes/none")).status).toBe(404);
+  });
+
+  test("are refused while the module is off, and are not there in a build without the module", async () => {
+    const off = await call({ "modules.notes": "off" }, [notesApi], "GET", "/api/notes/list");
+    expect(off.status).toBe(400);
+    expect(((await off.json()) as { error: { code: string; message: string } }).error).toEqual({
+      code: "usage",
+      message: "GET /api/notes/list belongs to the notes module, which is off in this repository: stet config set modules.notes on",
+    });
+    expect((await call({}, [], "GET", "/api/notes/list")).status).toBe(404);
+  });
+
+  test("do not take a path the core serves", async () => {
+    const blob: ModuleSpec = { id: "blob", label: "blobs", default: "on", routes: [{ method: "GET", path: "/", handle: async () => ({ mine: true }) }] };
+    const r = await call({}, [blob], "GET", "/api/blob");
+    expect(r.status).toBe(400);
+    expect(((await r.json()) as { error: { message: string } }).error.message).toBe("bad sha or path");
+  });
+});
+
 describe("the generated import lists", () => {
   test("list every module in modules/ by default, and leave out the ones asked", async () => {
     const all = await lists([]);
     expect(all.core).toContain('import images from "../modules/images/core.ts";');
+    expect(all.core).toContain('import nav from "../modules/nav/core.ts";');
     expect(all.web).toContain('import images from "../modules/images/web.tsx";');
-    const none = await lists(["images"]);
+    expect(all.web).toContain('import nav from "../modules/nav/web.tsx";');
+    const one = await lists(["images"]);
+    expect(one.core).toContain('import nav from "../modules/nav/core.ts";');
+    expect(one.web).not.toContain("images");
+    const none = await lists(["images", "nav"]);
     expect(none.core).toContain("export const MODULES: ModuleSpec[] = [];");
-    expect(none.web).not.toContain("images");
+    expect(none.web).toContain("export const WEB_MODULES: WebModule[] = [];");
     await expect(lists(["imgaes"])).rejects.toThrow("no module 'imgaes' in modules/");
+  });
+
+  test("a module's core part loads on its own, as the build and its check load it: none needs the list of modules to exist first", async () => {
+    // each one in a fresh process: a cycle would be hidden by a file that an earlier test has loaded already
+    const root = join(import.meta.dir, "..");
+    for (const m of available()) {
+      const file = join(root, "modules", m.id, "core.ts");
+      const proc = Bun.spawn(["bun", "-e", `await import(${JSON.stringify(file)})`], { cwd: root, stdout: "pipe", stderr: "pipe" });
+      const [err, code] = await Promise.all([new Response(proc.stderr).text(), proc.exited]);
+      expect({ module: m.id, code, err: err.slice(0, 400) }).toEqual({ module: m.id, code: 0, err: "" });
+    }
   });
 
   test("--without takes ids separated by commas, once or more", () => {

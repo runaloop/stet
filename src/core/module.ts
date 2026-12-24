@@ -25,6 +25,19 @@ export interface ModuleSpec {
   /** Orders of files `compare.order` may name while the module is on; the page sorts by them through its web part. */
   orderPresets?: OrderPreset[];
   actions?: ActionDef[];
+  /** Its endpoints, served at `/api/<id><path>` after the core's own routes, only while the module is on. */
+  routes?: ModuleRoute[];
+}
+
+/**
+ * An endpoint of a module. Its handler gets what a core route's gets, less the server's state: the context, the
+ * request, the URL and the parameters of `path`.
+ */
+export interface ModuleRoute {
+  method: "GET" | "POST";
+  /** After `/api/<id>`: `/defs`, with `:name` where a parameter goes. */
+  path: string;
+  handle(ctx: Ctx, req: Request, url: URL, params: Record<string, string>): Promise<unknown>;
 }
 
 export type HelpSection = "Review" | "Versions" | "Threads" | "Agent loop" | "Tools";

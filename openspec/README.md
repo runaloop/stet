@@ -10,3 +10,5 @@
 | Viewing does not publish | [card](../web/components/Publication.tsx), refresh and explicit controls; [service](../src/core/publication/service.ts), `showPublication`; [tests](../test/publication.test.ts), fresh gate preserves index/HEAD |
 
 The [illustrated guide change](changes/refresh-illustrated-guides/proposal.md) tracks documentation and Firefox scenarios for the review workflow.
+
+The [code navigation change](changes/add-code-navigation/proposal.md) is an experiment: following a name to its definition with the tree-sitter installed on the machine, as a module that is off until a repository switches it on. Its spec deltas add two capabilities, [code navigation](changes/add-code-navigation/specs/code-navigation/spec.md) and [module endpoints](changes/add-code-navigation/specs/module-endpoints/spec.md); they become current specifications when the change is archived.

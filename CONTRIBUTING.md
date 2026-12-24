@@ -1,7 +1,8 @@
 # Contributing
 
 Bug reports and pull requests are welcome. For a larger change, open an issue first so we can agree on the
-approach before you spend time on it.
+approach before you spend time on it. How a change reaches `main` — a branch, a pull request, CI, a merge, then
+`git pull` — is in [docs/delivery.md](docs/delivery.md); [AGENTS.md](AGENTS.md) is where an agent starts.
 
 ## Setup
 
@@ -20,6 +21,7 @@ bun test/fixtures/seed.ts  # a demo repository with three versions and threads; 
 bun run typecheck
 bun test                   # unit, scenario, e2e, server, build smoke and happy-dom UI tests
 bun run ui-check           # real mouse clicks in headless Firefox: comments, search, files, folding, CSP
+bun modules/nav/browser-check.ts   # the nav module in headless Firefox: the marks, gd, gu (needs tree-sitter and its TypeScript grammar)
 bun run perf               # a 3,500-file branch in headless Firefox: timings and screenshots in perf-out/shots
 bun run perf:scroll        # a wrapped 250-file diff: a fast mouse wheel does not jump
 bun run check              # typecheck, tests, bun audit, exact versions, semgrep, gitleaks if installed

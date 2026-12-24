@@ -59,7 +59,8 @@ export function rawUrl(sha: string, path: string): string {
 
 type Query = Record<string, string | number | boolean | null | undefined>;
 
-async function call<T>(method: string, path: string, opts: { body?: unknown; query?: Query } = {}): Promise<T> {
+/** A request to the server's API with the session's token; its JSON, or an `ApiError` with the server's message. */
+export async function call<T>(method: string, path: string, opts: { body?: unknown; query?: Query } = {}): Promise<T> {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(opts.query ?? {})) if (v !== null && v !== undefined && v !== "") qs.set(k, String(v));
   const url = qs.size ? `${path}?${qs}` : path;

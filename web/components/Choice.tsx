@@ -14,6 +14,8 @@ interface Question {
   title: string;
   body: ComponentChildren;
   options: Option<string>[];
+  /** What the one button that answers null says. */
+  close: string;
   answer: (value: string | null) => void;
 }
 
@@ -22,8 +24,8 @@ export const question = signal<Question | null>(null);
 
 let asked = 0;
 
-/** A dialog with the options and Cancel: the value picked, or null for Cancel, Esc or a click outside. */
-export function ask<T extends string>(title: string, body: ComponentChildren, options: Option<T>[]): Promise<T | null> {
+/** A dialog with the options and one more that closes it: the value picked, or null for that one, Esc or a click outside. */
+export function ask<T extends string>(title: string, body: ComponentChildren, options: Option<T>[], close = "Cancel"): Promise<T | null> {
   question.value?.answer(null);
   return new Promise((resolve) => {
     const q: Question = {
@@ -31,6 +33,7 @@ export function ask<T extends string>(title: string, body: ComponentChildren, op
       title,
       body,
       options,
+      close,
       answer: (value) => {
         if (question.value === q) question.value = null;
         resolve(value as T | null);
@@ -46,7 +49,7 @@ export function ChoiceDialog() {
 }
 
 function Dialog({ q }: { q: Question }) {
-  const choices: { value: string | null; label: string }[] = [...q.options, { value: null, label: "Cancel" }];
+  const choices: { value: string | null; label: string }[] = [...q.options, { value: null, label: q.close }];
   const [sel, setSel] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => box.current?.querySelectorAll("button")[sel]?.focus(), [sel]);

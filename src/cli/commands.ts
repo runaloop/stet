@@ -7,12 +7,10 @@ import {
   conflict,
   ensureReview,
   initReview,
-  openContext,
   requireLastReview,
   requireReview,
   reviewById,
   usage,
-  type Ctx,
 } from "../core/context.ts";
 import { launchCommand } from "../core/actions.ts";
 import { unifiedPatch } from "../core/diff.ts";
@@ -21,10 +19,11 @@ import { guideMarkdown, parseGuide, requireGuide } from "../core/guide.ts";
 import type { HelpSection, ModuleSpec } from "../core/module.ts";
 import { actionOf, built, commandsOf, enabled } from "../core/modules.ts";
 import * as svc from "../core/service.ts";
-import type { Intent, ResolveReason, Role } from "../core/store/db.ts";
+import type { Intent, ResolveReason } from "../core/store/db.ts";
 import type { SubmittedDto } from "../core/types.ts";
 import { bool, duration, int, list, parse, range, readBody, region, str, type Options, type Parsed } from "./args.ts";
 import { formatBlame, formatCompare, formatStatus, formatThreadDetail, formatThreadList, formatVersions, regionText } from "./format.ts";
+import { contextOf, emit, out } from "./shared.ts";
 
 const HELP_HEAD = `stet — thread-first local code review between a human reviewer and a coding agent
 
@@ -42,6 +41,10 @@ Environment
   STET_EDITOR                                    editor command for \`open\` and the UI's Editor button,
                                                 e.g. "zed {file}:{line}"; {root} and {path} work too
   STET_WATCH_MS                                  how often \`serve\` checks the working tree (default 3000)
+  STET_TREE_SITTER                               the nav module's tree-sitter (gd): where it is, when it is
+                                                not on the server's PATH
+  STET_GRAMMARS                                  directories with grammars for it, separated as the PATH is;
+                                                unset: Neovim's, and stet's own under ~/.local/share/stet
 `;
 
 const COLUMN = 48;
@@ -153,49 +156,11 @@ export function help(modules: readonly ModuleSpec[] = built()): string {
   return `${HELP_HEAD}${body.join("\n")}\n${HELP_FOOT}`;
 }
 
-async function context(p: Parsed, defaultRole?: Role): Promise<Ctx> {
-  const as = str(p, "as");
-  if (as && as !== "reviewer" && as !== "agent") throw usage("--as must be reviewer or agent");
-  return openContext({
-    cwd: str(p, "repo") ?? process.cwd(),
-    role: (as as Role | undefined) ?? (process.env.STET_ROLE ? undefined : defaultRole),
-    author: str(p, "author"),
-  });
-}
-
 async function readGuide(file: string): Promise<string> {
   if (file === "-") return Bun.stdin.text();
   const f = Bun.file(file);
   if (!(await f.exists())) throw usage(`--guide: no file ${file}`);
   return f.text();
-}
-
-let pending: Promise<unknown> = Promise.resolve();
-
-// Not Bun.write(Bun.stdout): once process.stdout or process.stderr is touched, Bun makes a piped fd
-// non-blocking, and Bun.write answers a short write by writing the whole text again from its start.
-function out(text: string, stream: NodeJS.WriteStream = process.stdout): void {
-  const line = text.endsWith("\n") ? text : text + "\n";
-  pending = pending.then(() => new Promise<void>((resolve, reject) => {
-    // A reader that went away early (`stet ... | head`) ends the output, not the process with a trace.
-    // On a failed write the stream emits "error" after the callback, so the listener stays then.
-    const done = (e?: Error | null) => {
-      if (!e) stream.off("error", done);
-      if (!e || (e as NodeJS.ErrnoException).code === "EPIPE") resolve();
-      else reject(e);
-    };
-    stream.on("error", done);
-    stream.write(line, done);
-  }));
-}
-
-export function flushOutput(): Promise<unknown> {
-  return pending;
-}
-
-function emit(p: Parsed, data: unknown, text?: () => string): void {
-  if (bool(p, "json") || !process.stdout.isTTY || !text) out(JSON.stringify(data, null, 2));
-  else out(text());
 }
 
 const INTENTS = ["fixed", "answered", "disagree", "question"];
@@ -212,7 +177,7 @@ const commands: Record<string, Command> = {
       const { preparePublication } = await import("../core/publication/service.ts");
       let input: unknown;
       try { input = JSON.parse(await readGuide(file)); } catch { throw usage("publication plan must be JSON"); }
-      emit(p, await preparePublication(await context(p), input));
+      emit(p, await preparePublication(await contextOf(p), input));
     },
   },
   "publication show": {
@@ -221,7 +186,7 @@ const commands: Record<string, Command> = {
       const id = p.positionals[0];
       if (!id) throw usage("missing plan ID");
       const { showPublication } = await import("../core/publication/service.ts");
-      emit(p, await showPublication(await context(p), id));
+      emit(p, await showPublication(await contextOf(p), id));
     },
   },
   "publication revoke": {
@@ -230,7 +195,7 @@ const commands: Record<string, Command> = {
       const id = p.positionals[0];
       if (!id) throw usage("missing plan ID");
       const { revokePublication } = await import("../core/publication/service.ts");
-      revokePublication(await context(p), id);
+      revokePublication(await contextOf(p), id);
       emit(p, { revoked: id });
     },
   },
@@ -241,7 +206,7 @@ const commands: Record<string, Command> = {
       const action = str(p, "action");
       if (!id || !action || !["commit", "push", "mr", "merge"].includes(action)) throw usage("gate requires --plan <id> --action commit|push|mr|merge");
       const { gatePublication } = await import("../core/publication/service.ts");
-      const decision = await gatePublication(await context(p), id, action as import("../core/publication/types.ts").PublicationAction);
+      const decision = await gatePublication(await contextOf(p), id, action as import("../core/publication/types.ts").PublicationAction);
       emit(p, decision);
       return decision.allowed ? 0 : 3;
     },
@@ -253,7 +218,7 @@ const commands: Record<string, Command> = {
       const operation = str(p, "operation");
       if (!id || !operation || str(p, "through") !== "commit") throw usage("publish requires --plan <id> --through commit --operation <stable-id>; push/MR/merge are unavailable");
       const { executePublication } = await import("../core/publication/executor.ts");
-      const result = await executePublication(await context(p), id, operation);
+      const result = await executePublication(await contextOf(p), id, operation);
       emit(p, result);
       return result.state === "confirmed" ? 0 : 3;
     },
@@ -270,7 +235,7 @@ const commands: Record<string, Command> = {
   init: {
     options: { base: { type: "string" }, worktree: { type: "string" }, staged: { type: "boolean" } },
     async run(p) {
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const r = await initReview(ctx, { branch: str(p, "branch"), base: str(p, "base"), worktree: str(p, "worktree"), staged: bool(p, "staged") });
       if (!r.created && bool(p, "staged") && r.review.source !== "index") {
         throw usage(`review ${r.review.id} for ${r.review.branch} already reviews the working tree: run \`stet review close\` first`);
@@ -283,7 +248,7 @@ const commands: Record<string, Command> = {
   status: {
     options: {},
     async run(p) {
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const review = await requireReview(ctx, str(p, "branch"));
       const s = await svc.status(ctx, review);
       const { readServerInfo, reviewUrl } = await import("../server/info.ts");
@@ -298,7 +263,7 @@ const commands: Record<string, Command> = {
     async run(p) {
       const file = str(p, "guide");
       const guide = file ? parseGuide(await readGuide(file)) : undefined;
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const review = await ensureReview(ctx, str(p, "branch"));
       const v = await svc.createVersion(ctx, review, { label: str(p, "label"), allowEmpty: bool(p, "allow-empty"), at: str(p, "at"), guide });
       const warning = v.guideRequested && !guide ? "the reviewer asked for a guide to this version and it has none: explain the change step by step in your report" : null;
@@ -310,7 +275,7 @@ const commands: Record<string, Command> = {
   guide: {
     options: {},
     async run(p) {
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const review = await requireReview(ctx, str(p, "branch"));
       const at = await svc.resolveRef(ctx, review, p.positionals[0] ?? "latest");
       if (!at.version) throw usage(`a guide belongs to a version, not to '${p.positionals[0]}'`);
@@ -322,7 +287,7 @@ const commands: Record<string, Command> = {
   "versions list": {
     options: {},
     async run(p) {
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const review = await requireReview(ctx, str(p, "branch"));
       const vs = svc.versionRows(ctx, review.id).map(svc.versionDto);
       emit(p, vs, () => formatVersions(vs));
@@ -334,7 +299,7 @@ const commands: Record<string, Command> = {
     async run(p) {
       const [a, b] = p.positionals;
       if (!a || !b) throw usage("usage: stet versions diff <a> <b>");
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const review = await requireReview(ctx, str(p, "branch"));
       const d = await svc.compare(ctx, review, a, b);
       if (bool(p, "patch")) {
@@ -357,7 +322,7 @@ const commands: Record<string, Command> = {
       if (!arg) throw usage("usage: stet blame <path>[:<a>[-<b>]] [--at N|latest|now]");
       const m = /^(.*):(\d+(?:-\d+)?)$/.exec(arg);
       const lines = m ? range(m[2]) : null;
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const review = await requireReview(ctx, str(p, "branch"));
       const { blame } = await import("../core/blame.ts");
       const d = await blame(ctx, review, { path: await svc.normalizePath(ctx, m ? m[1]! : arg), start: lines?.start, end: lines?.end, at: str(p, "at") });
@@ -378,7 +343,7 @@ const commands: Record<string, Command> = {
       settled: { type: "boolean" },
     },
     async run(p) {
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const review = await requireReview(ctx, str(p, "branch"));
       const status = str(p, "status") ?? "open";
       if (!["open", "resolved", "all"].includes(status)) throw usage("--status must be open, resolved or all");
@@ -405,7 +370,7 @@ const commands: Record<string, Command> = {
   "thread show": {
     options: {},
     async run(p) {
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const review = await requireReview(ctx, str(p, "branch"));
       const d = await svc.threadDetail(ctx, review, int(p.positionals[0], "thread id"));
       const image = d.thread.region ? await svc.imageFiles(ctx, review, d.thread.id) : null;
@@ -426,7 +391,7 @@ const commands: Record<string, Command> = {
       draft: { type: "boolean" },
     },
     async run(p) {
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const review = await ensureReview(ctx, str(p, "branch"));
       const file = str(p, "file");
       if (!file) throw usage("missing --file <path>");
@@ -458,7 +423,7 @@ const commands: Record<string, Command> = {
       at: { type: "string" },
     },
     async run(p) {
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const review = await requireReview(ctx, str(p, "branch"));
       const intent = str(p, "intent");
       if (intent && !INTENTS.includes(intent)) throw usage(`--intent must be one of ${INTENTS.join(", ")}`);
@@ -477,7 +442,7 @@ const commands: Record<string, Command> = {
   resolve: {
     options: { reason: { type: "string" }, body: { type: "string", short: "m" }, "body-file": { type: "string" } },
     async run(p) {
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const review = await requireReview(ctx, str(p, "branch"));
       const reason = str(p, "reason");
       const ids = p.positionals.map((x) => int(x, "thread id"));
@@ -499,7 +464,7 @@ const commands: Record<string, Command> = {
   reopen: {
     options: {},
     async run(p) {
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const review = await requireReview(ctx, str(p, "branch"));
       const ids = p.positionals.map((x) => int(x, "thread id"));
       for (const id of ids) svc.reopenThread(ctx, review, id);
@@ -514,7 +479,7 @@ const commands: Record<string, Command> = {
       if (!approve && (bool(p, "force") || bool(p, "resolve-all"))) throw usage("--force and --resolve-all go with --approve");
       if (approve && bool(p, "guide")) throw usage("--guide asks for a guide to the next version: it goes with a request for changes, not with --approve");
       if (bool(p, "force") && bool(p, "resolve-all")) throw usage("--force or --resolve-all, not both");
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const review = await requireReview(ctx, str(p, "branch"));
       let r: SubmittedDto;
       try {
@@ -542,7 +507,7 @@ const commands: Record<string, Command> = {
   "review close": {
     options: {},
     async run(p) {
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const review = await requireReview(ctx, str(p, "branch"));
       const { closeReview } = await import("../core/maintenance.ts");
       closeReview(ctx, review);
@@ -553,7 +518,7 @@ const commands: Record<string, Command> = {
   "review move": {
     options: { to: { type: "string" } },
     async run(p) {
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const review = await requireReview(ctx, str(p, "branch"));
       const to = str(p, "to");
       if (!to) throw usage("missing --to <branch>");
@@ -566,7 +531,7 @@ const commands: Record<string, Command> = {
   "drafts list": {
     options: {},
     async run(p) {
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const review = await requireReview(ctx, str(p, "branch"));
       const d = svc.listDrafts(ctx, review);
       emit(p, d, () => (d.length ? d.map((x) => `#${x.id} thread #${x.threadId}: ${[svc.firstLine(x.body), x.restore ? svc.restoreTitle(x.restore) : "", x.resolves ? "resolves the thread" : ""].filter(Boolean).join(" · ")}`).join("\n") : "no drafts"));
@@ -576,7 +541,7 @@ const commands: Record<string, Command> = {
   "drafts discard": {
     options: {},
     async run(p) {
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const review = await requireReview(ctx, str(p, "branch"));
       const r = svc.discardDraft(ctx, review, int(p.positionals[0], "comment id"));
       emit(p, r, () => (r.threadDeleted ? `discarded draft thread #${r.thread}` : `discarded draft in thread #${r.thread}`));
@@ -586,7 +551,7 @@ const commands: Record<string, Command> = {
   "drafts edit": {
     options: { body: { type: "string", short: "m" }, "body-file": { type: "string" } },
     async run(p) {
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const review = await requireReview(ctx, str(p, "branch"));
       const id = int(p.positionals[0], "comment id");
       svc.editDraft(ctx, review, id, await readBody(p));
@@ -597,7 +562,7 @@ const commands: Record<string, Command> = {
   read: {
     options: { all: { type: "boolean" } },
     async run(p) {
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const review = await requireReview(ctx, str(p, "branch"));
       if (bool(p, "all")) {
         const n = svc.markAllRead(ctx, review);
@@ -615,7 +580,7 @@ const commands: Record<string, Command> = {
     async run(p) {
       const kind = str(p, "for") ?? "any";
       if (!["review", "reply", "version", "any"].includes(kind)) throw usage("--for must be review, reply, version or any");
-      const ctx = await context(p, kind === "reply" ? "reviewer" : undefined);
+      const ctx = await contextOf(p, kind === "reply" ? "reviewer" : undefined);
       const review = await requireReview(ctx, str(p, "branch"));
       const since = str(p, "since");
       const ac = new AbortController();
@@ -637,7 +602,7 @@ const commands: Record<string, Command> = {
   events: {
     options: { since: { type: "string" } },
     async run(p) {
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const review = await requireReview(ctx, str(p, "branch"));
       const ev = svc.eventsSince(ctx, review, Number(str(p, "since") ?? 0));
       emit(p, ev, () => ev.map((e) => `${e.seq} ${e.createdAt} ${e.role} ${e.type}${e.threadId ? ` #${e.threadId}` : ""}${e.version ? ` v${e.version}` : ""}`).join("\n"));
@@ -647,7 +612,7 @@ const commands: Record<string, Command> = {
   serve: {
     options: { port: { type: "string" }, open: { type: "boolean" }, "print-url": { type: "boolean" }, detach: { type: "boolean" }, foreground: { type: "boolean" }, stop: { type: "boolean" } },
     async run(p) {
-      const ctx = await context(p, "reviewer");
+      const ctx = await contextOf(p, "reviewer");
       const { serve, stopServer } = await import("../server/server.ts");
       if (bool(p, "stop")) {
         const stopped = await stopServer(ctx);
@@ -670,7 +635,7 @@ const commands: Record<string, Command> = {
     async run(p) {
       if (!process.stdin.isTTY || !process.stdout.isTTY) throw usage("stet tui needs a terminal");
       const id = str(p, "review");
-      const ctx = await context(p, "reviewer");
+      const ctx = await contextOf(p, "reviewer");
       try {
         const review = id ? reviewById(ctx.store, int(id, "--review")) : await requireReview(ctx, str(p, "branch"));
         const { prepareNative } = await import("../tui/native.ts");
@@ -687,7 +652,7 @@ const commands: Record<string, Command> = {
   open: {
     options: { print: { type: "boolean" }, browser: { type: "boolean" } },
     async run(p) {
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const review = await requireReview(ctx, str(p, "branch"));
       const browser = bool(p, "browser");
       const target = browser && p.positionals[0] === undefined ? {} : { thread: int(p.positionals[0], "thread id") };
@@ -706,7 +671,7 @@ const commands: Record<string, Command> = {
   prune: {
     options: { "dry-run": { type: "boolean" } },
     async run(p) {
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const { prune } = await import("../core/maintenance.ts");
       const r = await prune(ctx, { dryRun: bool(p, "dry-run") });
       emit(p, r, () => `${bool(p, "dry-run") ? "would remove" : "removed"} ${r.refs.length} snapshot refs, ${r.rows} snapshot rows`);
@@ -716,7 +681,7 @@ const commands: Record<string, Command> = {
   "config get": {
     options: {},
     async run(p) {
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const { key } = configKey(ctx, p.positionals[0], "usage: stet config get <key>");
       const value = ctx.store.meta(key);
       emit(p, { key, value }, () => value ?? "");
@@ -726,7 +691,7 @@ const commands: Record<string, Command> = {
   "config set": {
     options: { unset: { type: "boolean" } },
     async run(p) {
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const [rawKey, value] = p.positionals;
       const spec = configKey(ctx, rawKey, "usage: stet config set <key> <value> | --unset <key>");
       const key = spec.key;
@@ -758,7 +723,7 @@ const commands: Record<string, Command> = {
     async run(p) {
       const file = str(p, "out");
       if (bool(p, "force") && !file) throw usage("--force goes with --out");
-      const ctx = await context(p);
+      const ctx = await contextOf(p);
       const id = str(p, "review");
       const review = id ? reviewById(ctx.store, int(id, "--review")) : await requireLastReview(ctx, str(p, "branch"));
       const { collectExport, exportMarkdown } = await import("../core/export.ts");
@@ -812,7 +777,7 @@ export async function main(argv: string[], modules: readonly ModuleSpec[] = buil
     return 0;
   }
   const owner = commands[name] ? null : own.find((c) => c.command.name === name)!.module;
-  if (owner && !enabled(await context(p), modules).includes(owner)) {
+  if (owner && !enabled(await contextOf(p), modules).includes(owner)) {
     throw usage(`stet ${name} belongs to the ${owner.id} module, which is off in this repository: stet config set modules.${owner.id} on`);
   }
   const code = await cmd.run(p);

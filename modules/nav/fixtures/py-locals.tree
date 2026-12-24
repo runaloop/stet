@@ -1,0 +1,111 @@
+(module [0, 0] - [21, 0]
+  (comment [0, 0] - [0, 25])
+  (import_from_statement [1, 0] - [1, 31]
+    module_name: (dotted_name [1, 5] - [1, 17]
+      (identifier [1, 5] - [1, 8])
+      (identifier [1, 9] - [1, 17]))
+    name: (dotted_name [1, 25] - [1, 31]
+      (identifier [1, 25] - [1, 31])))
+  (function_definition [4, 0] - [20, 58]
+    name: (identifier [4, 4] - [4, 9])
+    parameters: (parameters [4, 9] - [4, 22]
+      (identifier [4, 10] - [4, 15])
+      (identifier [4, 17] - [4, 21]))
+    body: (block [5, 4] - [20, 58]
+      (expression_statement [5, 4] - [5, 13]
+        (assignment [5, 4] - [5, 13]
+          left: (identifier [5, 4] - [5, 9])
+          right: (integer [5, 12] - [5, 13])))
+      (expression_statement [6, 4] - [6, 13]
+        (assignment [6, 4] - [6, 13]
+          left: (identifier [6, 4] - [6, 5])
+          right: (assignment [6, 8] - [6, 13]
+            left: (identifier [6, 8] - [6, 9])
+            right: (integer [6, 12] - [6, 13]))))
+      (for_statement [7, 4] - [8, 21]
+        left: (identifier [7, 8] - [7, 12])
+        right: (identifier [7, 16] - [7, 21])
+        body: (block [8, 8] - [8, 21]
+          (expression_statement [8, 8] - [8, 21]
+            (augmented_assignment [8, 8] - [8, 21]
+              left: (identifier [8, 8] - [8, 13])
+              right: (identifier [8, 17] - [8, 21])))))
+      (expression_statement [9, 4] - [9, 48]
+        (assignment [9, 4] - [9, 48]
+          left: (identifier [9, 4] - [9, 9])
+          right: (call [9, 12] - [9, 48]
+            function: (identifier [9, 12] - [9, 15])
+            arguments: (generator_expression [9, 15] - [9, 48]
+              body: (integer [9, 16] - [9, 17])
+              (for_in_clause [9, 18] - [9, 32]
+                left: (identifier [9, 22] - [9, 23])
+                right: (identifier [9, 27] - [9, 32]))
+              (if_clause [9, 33] - [9, 47]
+                (parenthesized_expression [9, 36] - [9, 47]
+                  (named_expression [9, 37] - [9, 46]
+                    name: (identifier [9, 37] - [9, 41])
+                    value: (identifier [9, 45] - [9, 46]))))))))
+      (with_statement [10, 4] - [11, 24]
+        (with_clause [10, 9] - [10, 24]
+          (with_item [10, 9] - [10, 24]
+            value: (as_pattern [10, 9] - [10, 24]
+              (call [10, 9] - [10, 19]
+                function: (identifier [10, 9] - [10, 13])
+                arguments: (argument_list [10, 13] - [10, 19]
+                  (identifier [10, 14] - [10, 18])))
+              alias: (as_pattern_target [10, 23] - [10, 24]
+                (identifier [10, 23] - [10, 24])))))
+        body: (block [11, 8] - [11, 24]
+          (expression_statement [11, 8] - [11, 24]
+            (assignment [11, 8] - [11, 24]
+              left: (identifier [11, 8] - [11, 13])
+              right: (call [11, 16] - [11, 24]
+                function: (attribute [11, 16] - [11, 22]
+                  object: (identifier [11, 16] - [11, 17])
+                  attribute: (identifier [11, 18] - [11, 22]))
+                arguments: (argument_list [11, 22] - [11, 24]))))))
+      (try_statement [12, 4] - [15, 16]
+        body: (block [13, 8] - [13, 19]
+          (expression_statement [13, 8] - [13, 19]
+            (call [13, 8] - [13, 19]
+              function: (identifier [13, 8] - [13, 12])
+              arguments: (argument_list [13, 12] - [13, 19]
+                (identifier [13, 13] - [13, 18])))))
+        (except_clause [14, 4] - [15, 16]
+          value: (as_pattern [14, 11] - [14, 28]
+            (identifier [14, 11] - [14, 21])
+            alias: (as_pattern_target [14, 25] - [14, 28]
+              (identifier [14, 25] - [14, 28])))
+          (block [15, 8] - [15, 16]
+            (expression_statement [15, 8] - [15, 16]
+              (call [15, 8] - [15, 16]
+                function: (identifier [15, 8] - [15, 11])
+                arguments: (argument_list [15, 11] - [15, 16]
+                  (identifier [15, 12] - [15, 15])))))))
+      (function_definition [17, 4] - [18, 24]
+        name: (identifier [17, 8] - [17, 13])
+        parameters: (parameters [17, 13] - [17, 16]
+          (identifier [17, 14] - [17, 15]))
+        body: (block [18, 8] - [18, 24]
+          (return_statement [18, 8] - [18, 24]
+            (call [18, 15] - [18, 24]
+              function: (identifier [18, 15] - [18, 21])
+              arguments: (argument_list [18, 21] - [18, 24]
+                (identifier [18, 22] - [18, 23]))))))
+      (return_statement [20, 4] - [20, 58]
+        (binary_operator [20, 11] - [20, 58]
+          left: (binary_operator [20, 11] - [20, 47]
+            left: (binary_operator [20, 11] - [20, 39]
+              left: (binary_operator [20, 11] - [20, 32]
+                left: (binary_operator [20, 11] - [20, 28]
+                  left: (binary_operator [20, 11] - [20, 24]
+                    left: (identifier [20, 11] - [20, 16])
+                    right: (identifier [20, 19] - [20, 24]))
+                  right: (identifier [20, 27] - [20, 28]))
+                right: (identifier [20, 31] - [20, 32]))
+              right: (identifier [20, 35] - [20, 39]))
+            right: (identifier [20, 42] - [20, 47]))
+          right: (call [20, 50] - [20, 58]
+            function: (identifier [20, 50] - [20, 55])
+            arguments: (argument_list [20, 55] - [20, 58]
+              (integer [20, 56] - [20, 57]))))))))

@@ -1,0 +1,37 @@
+(program [0, 0] - [3, 0]
+  (comment [0, 0] - [0, 24])
+  (export_statement [1, 0] - [1, 75]
+    declaration: (lexical_declaration [1, 7] - [1, 75]
+      (variable_declarator [1, 13] - [1, 74]
+        name: (identifier [1, 13] - [1, 17])
+        value: (array [1, 20] - [1, 74]
+          (call_expression [1, 21] - [1, 30]
+            function: (identifier [1, 21] - [1, 27])
+            arguments: (arguments [1, 27] - [1, 30]
+              (number [1, 28] - [1, 29])))
+          (new_expression [1, 32] - [1, 41]
+            constructor: (identifier [1, 36] - [1, 39])
+            arguments: (arguments [1, 39] - [1, 41]))
+          (identifier [1, 43] - [1, 49])
+          (call_expression [1, 51] - [1, 59]
+            function: (identifier [1, 51] - [1, 56])
+            arguments: (arguments [1, 56] - [1, 59]
+              (number [1, 57] - [1, 58])))
+          (call_expression [1, 61] - [1, 73]
+            function: (identifier [1, 61] - [1, 71])
+            arguments: (arguments [1, 71] - [1, 73]))))))
+  (export_statement [2, 0] - [2, 62]
+    declaration: (lexical_declaration [2, 7] - [2, 62]
+      (variable_declarator [2, 13] - [2, 61]
+        name: (identifier [2, 13] - [2, 17])
+        value: (array [2, 20] - [2, 61]
+          (identifier [2, 21] - [2, 23])
+          (identifier [2, 25] - [2, 27])
+          (identifier [2, 29] - [2, 31])
+          (identifier [2, 33] - [2, 35])
+          (identifier [2, 37] - [2, 39])
+          (identifier [2, 41] - [2, 43])
+          (identifier [2, 45] - [2, 47])
+          (identifier [2, 49] - [2, 51])
+          (identifier [2, 53] - [2, 55])
+          (identifier [2, 57] - [2, 60]))))))

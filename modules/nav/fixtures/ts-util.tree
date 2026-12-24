@@ -1,0 +1,189 @@
+(program [0, 0] - [39, 0]
+  (comment [0, 0] - [0, 24])
+  (export_statement [1, 0] - [4, 1]
+    declaration: (interface_declaration [1, 7] - [4, 1]
+      name: (type_identifier [1, 17] - [1, 22])
+      body: (interface_body [1, 23] - [4, 1]
+        (property_signature [2, 2] - [2, 11]
+          name: (property_identifier [2, 2] - [2, 3])
+          type: (type_annotation [2, 3] - [2, 11]
+            (predefined_type [2, 5] - [2, 11])))
+        (property_signature [3, 2] - [3, 11]
+          name: (property_identifier [3, 2] - [3, 3])
+          type: (type_annotation [3, 3] - [3, 11]
+            (predefined_type [3, 5] - [3, 11]))))))
+  (export_statement [6, 0] - [6, 36]
+    declaration: (type_alias_declaration [6, 7] - [6, 36]
+      name: (type_identifier [6, 12] - [6, 16])
+      value: (tuple_type [6, 19] - [6, 35]
+        (predefined_type [6, 20] - [6, 26])
+        (predefined_type [6, 28] - [6, 34]))))
+  (export_statement [8, 0] - [8, 44]
+    declaration: (lexical_declaration [8, 7] - [8, 44]
+      (variable_declarator [8, 13] - [8, 43]
+        name: (identifier [8, 13] - [8, 19])
+        type: (type_annotation [8, 19] - [8, 26]
+          (type_identifier [8, 21] - [8, 26]))
+        value: (object [8, 29] - [8, 43]
+          (pair [8, 31] - [8, 35]
+            key: (property_identifier [8, 31] - [8, 32])
+            value: (number [8, 34] - [8, 35]))
+          (pair [8, 37] - [8, 41]
+            key: (property_identifier [8, 37] - [8, 38])
+            value: (number [8, 40] - [8, 41]))))))
+  (export_statement [10, 0] - [12, 1]
+    declaration: (function_declaration [10, 7] - [12, 1]
+      name: (identifier [10, 16] - [10, 22])
+      parameters: (formal_parameters [10, 22] - [10, 33]
+        (required_parameter [10, 23] - [10, 32]
+          pattern: (identifier [10, 23] - [10, 24])
+          type: (type_annotation [10, 24] - [10, 32]
+            (predefined_type [10, 26] - [10, 32]))))
+      return_type: (type_annotation [10, 33] - [10, 41]
+        (predefined_type [10, 35] - [10, 41]))
+      body: (statement_block [10, 42] - [12, 1]
+        (return_statement [11, 2] - [11, 15]
+          (binary_expression [11, 9] - [11, 14]
+            left: (identifier [11, 9] - [11, 10])
+            right: (number [11, 13] - [11, 14]))))))
+  (export_statement [14, 0] - [14, 66]
+    declaration: (lexical_declaration [14, 7] - [14, 66]
+      (variable_declarator [14, 13] - [14, 65]
+        name: (identifier [14, 13] - [14, 18])
+        value: (arrow_function [14, 21] - [14, 65]
+          parameters: (formal_parameters [14, 21] - [14, 32]
+            (required_parameter [14, 22] - [14, 31]
+              pattern: (identifier [14, 22] - [14, 23])
+              type: (type_annotation [14, 23] - [14, 31]
+                (predefined_type [14, 25] - [14, 31]))))
+          return_type: (type_annotation [14, 32] - [14, 40]
+            (predefined_type [14, 34] - [14, 40]))
+          body: (binary_expression [14, 44] - [14, 65]
+            left: (call_expression [14, 44] - [14, 53]
+              function: (identifier [14, 44] - [14, 50])
+              arguments: (arguments [14, 50] - [14, 53]
+                (identifier [14, 51] - [14, 52])))
+            right: (call_expression [14, 56] - [14, 65]
+              function: (identifier [14, 56] - [14, 62])
+              arguments: (arguments [14, 62] - [14, 65]
+                (identifier [14, 63] - [14, 64]))))))))
+  (export_statement [16, 0] - [24, 1]
+    declaration: (class_declaration [16, 7] - [24, 1]
+      name: (type_identifier [16, 13] - [16, 16])
+      body: (class_body [16, 17] - [24, 1]
+        (public_field_definition [17, 2] - [17, 20]
+          name: (property_identifier [17, 11] - [17, 13])
+          type: (type_annotation [17, 13] - [17, 20]
+            (type_identifier [17, 15] - [17, 20])))
+        (method_definition [18, 2] - [20, 3]
+          name: (property_identifier [18, 2] - [18, 13])
+          parameters: (formal_parameters [18, 13] - [18, 33]
+            (required_parameter [18, 14] - [18, 32]
+              pattern: (identifier [18, 14] - [18, 16])
+              type: (type_annotation [18, 16] - [18, 23]
+                (type_identifier [18, 18] - [18, 23]))
+              value: (identifier [18, 26] - [18, 32])))
+          body: (statement_block [18, 34] - [20, 3]
+            (expression_statement [19, 4] - [19, 17]
+              (assignment_expression [19, 4] - [19, 16]
+                left: (member_expression [19, 4] - [19, 11]
+                  object: (this [19, 4] - [19, 8])
+                  property: (property_identifier [19, 9] - [19, 11]))
+                right: (identifier [19, 14] - [19, 16])))))
+        (method_definition [21, 2] - [23, 3]
+          name: (property_identifier [21, 2] - [21, 6])
+          parameters: (formal_parameters [21, 6] - [21, 20]
+            (required_parameter [21, 7] - [21, 19]
+              pattern: (identifier [21, 7] - [21, 12])
+              type: (type_annotation [21, 12] - [21, 19]
+                (type_identifier [21, 14] - [21, 19]))))
+          return_type: (type_annotation [21, 20] - [21, 28]
+            (predefined_type [21, 22] - [21, 28]))
+          body: (statement_block [21, 29] - [23, 3]
+            (return_statement [22, 4] - [22, 73]
+              (binary_expression [22, 11] - [22, 72]
+                left: (call_expression [22, 11] - [22, 40]
+                  function: (member_expression [22, 11] - [22, 19]
+                    object: (identifier [22, 11] - [22, 15])
+                    property: (property_identifier [22, 16] - [22, 19]))
+                  arguments: (arguments [22, 19] - [22, 40]
+                    (binary_expression [22, 20] - [22, 39]
+                      left: (member_expression [22, 20] - [22, 27]
+                        object: (identifier [22, 20] - [22, 25])
+                        property: (property_identifier [22, 26] - [22, 27]))
+                      right: (member_expression [22, 30] - [22, 39]
+                        object: (member_expression [22, 30] - [22, 37]
+                          object: (this [22, 30] - [22, 34])
+                          property: (property_identifier [22, 35] - [22, 37]))
+                        property: (property_identifier [22, 38] - [22, 39])))))
+                right: (call_expression [22, 43] - [22, 72]
+                  function: (member_expression [22, 43] - [22, 51]
+                    object: (identifier [22, 43] - [22, 47])
+                    property: (property_identifier [22, 48] - [22, 51]))
+                  arguments: (arguments [22, 51] - [22, 72]
+                    (binary_expression [22, 52] - [22, 71]
+                      left: (member_expression [22, 52] - [22, 59]
+                        object: (identifier [22, 52] - [22, 57])
+                        property: (property_identifier [22, 58] - [22, 59]))
+                      right: (member_expression [22, 62] - [22, 71]
+                        object: (member_expression [22, 62] - [22, 69]
+                          object: (this [22, 62] - [22, 66])
+                          property: (property_identifier [22, 67] - [22, 69]))
+                        property: (property_identifier [22, 70] - [22, 71]))))))))))))
+  (export_statement [26, 0] - [26, 31]
+    declaration: (enum_declaration [26, 7] - [26, 31]
+      name: (identifier [26, 12] - [26, 16])
+      body: (enum_body [26, 17] - [26, 31]
+        name: (property_identifier [26, 19] - [26, 23])
+        name: (property_identifier [26, 25] - [26, 29]))))
+  (export_statement [28, 0] - [30, 1]
+    declaration: (function_declaration [28, 15] - [30, 1]
+      name: (identifier [28, 24] - [28, 32])
+      parameters: (formal_parameters [28, 32] - [28, 52]
+        (required_parameter [28, 33] - [28, 41]
+          pattern: (identifier [28, 33] - [28, 34])
+          type: (type_annotation [28, 34] - [28, 41]
+            (type_identifier [28, 36] - [28, 41])))
+        (required_parameter [28, 43] - [28, 51]
+          pattern: (identifier [28, 43] - [28, 44])
+          type: (type_annotation [28, 44] - [28, 51]
+            (type_identifier [28, 46] - [28, 51]))))
+      return_type: (type_annotation [28, 52] - [28, 60]
+        (predefined_type [28, 54] - [28, 60]))
+      body: (statement_block [28, 61] - [30, 1]
+        (return_statement [29, 2] - [29, 42]
+          (call_expression [29, 9] - [29, 41]
+            function: (member_expression [29, 9] - [29, 19]
+              object: (identifier [29, 9] - [29, 13])
+              property: (property_identifier [29, 14] - [29, 19]))
+            arguments: (arguments [29, 19] - [29, 41]
+              (binary_expression [29, 20] - [29, 29]
+                left: (member_expression [29, 20] - [29, 23]
+                  object: (identifier [29, 20] - [29, 21])
+                  property: (property_identifier [29, 22] - [29, 23]))
+                right: (member_expression [29, 26] - [29, 29]
+                  object: (identifier [29, 26] - [29, 27])
+                  property: (property_identifier [29, 28] - [29, 29])))
+              (binary_expression [29, 31] - [29, 40]
+                left: (member_expression [29, 31] - [29, 34]
+                  object: (identifier [29, 31] - [29, 32])
+                  property: (property_identifier [29, 33] - [29, 34]))
+                right: (member_expression [29, 37] - [29, 40]
+                  object: (identifier [29, 37] - [29, 38])
+                  property: (property_identifier [29, 39] - [29, 40])))))))))
+  (function_declaration [32, 0] - [38, 1]
+    name: (identifier [32, 9] - [32, 19])
+    parameters: (formal_parameters [32, 19] - [32, 21])
+    body: (statement_block [32, 22] - [38, 1]
+      (lexical_declaration [33, 2] - [33, 18]
+        (variable_declarator [33, 8] - [33, 17]
+          name: (identifier [33, 8] - [33, 13])
+          value: (number [33, 16] - [33, 17])))
+      (function_declaration [34, 2] - [36, 3]
+        name: (identifier [34, 11] - [34, 17])
+        parameters: (formal_parameters [34, 17] - [34, 19])
+        body: (statement_block [34, 20] - [36, 3]
+          (return_statement [35, 4] - [35, 17]
+            (identifier [35, 11] - [35, 16]))))
+      (return_statement [37, 2] - [37, 16]
+        (identifier [37, 9] - [37, 15])))))

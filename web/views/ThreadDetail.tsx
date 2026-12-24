@@ -263,6 +263,12 @@ function CodeBlock({ d, from, to, history }: { d: Detail; from: TimelineStepDto;
     const host = body.current?.querySelector("diffs-container");
     return at && host ? (drawnLines(host).find((r) => r.at.some(([s, n]) => s === at.side && n === at.line))?.el ?? null) : null;
   };
+  // the other way round: which side and line a drawn line of this code shows (a context line is both sides; the new one is named)
+  const placeOf = (el: Element): { path: string; side: Side; line: number } | null => {
+    const host = body.current?.querySelector("diffs-container");
+    const at = host ? drawnLines(host).find((r) => r.el === el)?.at[0] : undefined;
+    return at ? { path: threadCode.peek()?.file.fd.name ?? "", side: at[0], line: at[1] } : null;
+  };
   const revealCursor = (c: Cursor, align: "nearest" | "center" = "nearest") => lineElement(c)?.scrollIntoView({ block: align, behavior: "instant" as ScrollBehavior });
   const inSight = (): Seen[] => {
     const el = body.current;
@@ -324,13 +330,14 @@ function CodeBlock({ d, from, to, history }: { d: Detail; from: TimelineStepDto;
     toCode.current = true;
     if (rendered) toggle();
   };
-  const latest = useRef({ revealCursor, lineElement, inSight, startComment, submitComment, restoreLines, pageFrom, showCode });
-  latest.current = { revealCursor, lineElement, inSight, startComment, submitComment, restoreLines, pageFrom, showCode };
+  const latest = useRef({ revealCursor, lineElement, placeOf, inSight, startComment, submitComment, restoreLines, pageFrom, showCode });
+  latest.current = { revealCursor, lineElement, placeOf, inSight, startComment, submitComment, restoreLines, pageFrom, showCode };
   useEffect(() => {
     if (!to.range || !to.path) return;
     const nav: CodeHandle = {
       revealCursor: (c, align) => latest.current.revealCursor(c, align),
       cursorElement: (c) => latest.current.lineElement(c),
+      placeOf: (el) => latest.current.placeOf(el),
       inSight: () => latest.current.inSight(),
       startComment: (range) => latest.current.startComment(range),
       submitComment: (text, mode) => latest.current.submitComment(text, mode),

@@ -1,0 +1,31 @@
+(program [0, 0] - [11, 0]
+  (comment [0, 0] - [0, 26])
+  (export_statement [1, 0] - [3, 1]
+    declaration: (function_declaration [1, 7] - [3, 1]
+      name: (identifier [1, 16] - [1, 22])
+      parameters: (formal_parameters [1, 22] - [1, 28]
+        (identifier [1, 23] - [1, 27]))
+      body: (statement_block [1, 29] - [3, 1]
+        (return_statement [2, 2] - [2, 28]
+          (call_expression [2, 9] - [2, 27]
+            function: (member_expression [2, 9] - [2, 25]
+              object: (identifier [2, 9] - [2, 13])
+              property: (property_identifier [2, 14] - [2, 25]))
+            arguments: (arguments [2, 25] - [2, 27]))))))
+  (export_statement [5, 0] - [10, 1]
+    declaration: (class_declaration [5, 7] - [10, 1]
+      name: (identifier [5, 13] - [5, 18])
+      body: (class_body [5, 19] - [10, 1]
+        member: (field_definition [6, 2] - [6, 12]
+          property: (property_identifier [6, 2] - [6, 7])
+          value: (number [6, 10] - [6, 12]))
+        member: (method_definition [7, 2] - [9, 3]
+          name: (property_identifier [7, 2] - [7, 6])
+          parameters: (formal_parameters [7, 6] - [7, 8])
+          body: (statement_block [7, 9] - [9, 3]
+            (return_statement [8, 4] - [8, 26]
+              (binary_expression [8, 11] - [8, 25]
+                left: (member_expression [8, 11] - [8, 21]
+                  object: (this [8, 11] - [8, 15])
+                  property: (property_identifier [8, 16] - [8, 21]))
+                right: (number [8, 24] - [8, 25])))))))))

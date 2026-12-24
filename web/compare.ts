@@ -409,6 +409,8 @@ export interface CompareHandle {
   revealCursor(c: Cursor, align?: "nearest" | "center"): void;
   /** The drawn line or rendered block under the cursor, when it is drawn. */
   cursorElement(c: Cursor): Element | null;
+  /** The file, side and line a drawn line element shows; null when it is not one of this code. */
+  placeOf(el: Element): { path: string; side: Side; line: number } | null;
   /** The lines and rendered blocks on screen, as places of the cursor, with how much of each shows. */
   inSight(): Seen[];
   startComment(range: LineRange): void;
@@ -431,7 +433,7 @@ export const compareHandle: {
 } = { current: null };
 
 /** What a thread's code or the guide's does for the cursor and comments: the part of the Changes page's handle it has. */
-export type CodeHandle = Pick<CompareHandle, "revealCursor" | "cursorElement" | "inSight" | "startComment" | "submitComment" | "restoreLines" | "cancelComment" | "pageRows" | "pageFrom" | "showCode">;
+export type CodeHandle = Pick<CompareHandle, "revealCursor" | "cursorElement" | "placeOf" | "inSight" | "startComment" | "submitComment" | "restoreLines" | "cancelComment" | "pageRows" | "pageFrom" | "showCode">;
 export const threadNav: { current: CodeHandle | null } = { current: null };
 export const guideNav: { current: CodeHandle | null } = { current: null };
 
