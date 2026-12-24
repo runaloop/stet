@@ -76,11 +76,11 @@
 ## 9. Before the pull request
 
 - [x] 9.1 On the final tree, the commands of CI: `bun install --frozen-lockfile` changes nothing, and `bun test --isolate` passes (769 tests, one skipped where `STET_NAV_REAL` is not set).
-- [x] 9.2 The strict validation of [openspec/README.md](../../README.md) passes: the one requirement that was longer than 500 characters is four now, each with its scenarios.
+- [x] 9.2 The strict validation of [openspec/README.md](../../../README.md) passes: the one requirement that was longer than 500 characters is four now, each with its scenarios.
 - [x] 9.3 `bun run ui-check` with the module off: the 117 checks up to the drag on a zoomed image pass, the double-clicks among them; the script stops there as it does on `main` without this change (the snap Firefox of this machine), as the message of #3 records.
 - [x] 9.4 The first run of CI, on the pull request, failed in four tests of the module: one expected the grammars of the home directory of this machine to be there, and three compared the tool's path with the temporary directory's, which is a link on macOS (`/var` to `/private/var`). Both are reproduced here, with an empty home and with a linked temporary directory, and the tests pass there now, with no tool on the `PATH` as well.
 
 ## Workflow follow-up
 
-- Archive the change after the project's review requirements are satisfied: its pull request is merged and `main` is pulled ([docs/delivery.md](../../../docs/delivery.md)).
+- Archive the change after the project's review requirements are satisfied: its pull request is merged and `main` is pulled ([docs/delivery.md](../../../../docs/delivery.md)).
 - Verify the archived result: the two capabilities are under `openspec/specs/`, and the strict validation passes.
