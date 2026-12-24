@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { forModule } from "../../test/helpers/modules.ts";
@@ -26,7 +26,8 @@ const env = (name: string, value: string | undefined) => {
 };
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "stet-nav-test-"));
+  // a real path: on macOS the temporary directory is a link (/var to /private/var), and the engine answers where the tool really is
+  dir = realpathSync(mkdtempSync(join(tmpdir(), "stet-nav-test-")));
   stub = stubTool(dir, Object.keys(SAMPLE));
   mkdirSync(join(dir, "tmp"));
   log = join(dir, "parses.log");

@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { forModule } from "../../test/helpers/modules.ts";
@@ -25,7 +25,7 @@ const SOURCES = readdirSync(join(import.meta.dirname, "fixtures")).filter((f) =>
 describe("the real tree-sitter against the recorded trees", () => {
   // the engine removes its directory of copies when its process exits, and the test runner ends the process without
   // telling it: here the directory is the test's, and goes with it
-  const tmp = mkdtempSync(join(tmpdir(), "stet-nav-real-"));
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), "stet-nav-real-")));
   afterAll(() => rmSync(tmp, { recursive: true, force: true }));
   const engine = new Engine({ tmp });
   const tool = engine.tool();

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { forModule } from "../../test/helpers/modules.ts";
@@ -14,7 +14,8 @@ let stub = { tool: "", grammars: "", dataHome: "" };
 beforeEach(() => {
   // other test files run in the same process: what they made the stub do ended with them
   for (const k of Object.keys(process.env)) if (k.startsWith("STUB_")) delete process.env[k];
-  dir = mkdtempSync(join(tmpdir(), "stet-nav-status-"));
+  // a real path: on macOS the temporary directory is a link (/var to /private/var), and the engine answers where the tool really is
+  dir = realpathSync(mkdtempSync(join(tmpdir(), "stet-nav-status-")));
   stub = stubTool(dir, ["typescript", "tsx", "javascript", "python", "kotlin", "go"]);
   mkdirSync(join(dir, "tmp"));
 });
@@ -78,9 +79,9 @@ describe("what the machine has, as `stet nav status` says it", () => {
 
   test("no tool, or one that cannot load a grammar: said once, and nothing is tried", async () => {
     const asked = join(dir, "no", "tree-sitter");
-    const none = await status(new Engine({ tool: asked, tmp: dir }));
+    // the grammars of the stub are there; none is tried
+    const none = await status(new Engine({ tool: asked, grammars: stub.grammars, dataHome: stub.dataHome, home: join(dir, "home"), tmp: dir }));
     expect([none.tool, none.problem?.code, none.problem?.message]).toEqual([null, "no_tool", `tree-sitter is not at ${asked}, as STET_TREE_SITTER says: a name cannot be followed to its definition.`]);
-    // the grammars are there; none is tried
     expect(none.grammars.map((g) => [g.file !== null, g.loads])).toEqual(Array.from({ length: 5 }, () => [true, null]));
     process.env.STUB_NO_LIB = "1";
     const old = await status(engine());
