@@ -37,8 +37,9 @@ gh pr create       # the commit's subject as the title; what changed, how it was
 gh pr checks --watch
 ```
 
-CI runs on every push and on the pull request. `test` is the check the ruleset requires. `test-macos` is not
-required, but it is expected green too: it is the first run of most changes on macOS.
+CI runs on every push and on the pull request. `test` is the check the ruleset requires. `test-macos` is not:
+macOS is not supported yet, and GitHub often has no runner for it, so the job is cancelled after fifteen minutes in
+the queue and the pull request reads "unstable" all the same. Read it when it has run; do not wait for it.
 
 When `main` moved since the branch was cut, bring the branch up to date before merging; the history stays linear:
 
@@ -81,6 +82,7 @@ npm exec --yes --package=@fission-ai/openspec@2.0.0 -- openspec archive <change>
 
 This merges the spec deltas of the change into `openspec/specs/<capability>/spec.md` and moves the change to
 `openspec/changes/archive/<date>-<change>/`. It warns about a task left unchecked and goes on only because of
-`--yes`, so there should be none. Then rewrite the paragraph of the change in
+`--yes`, so there should be none. It does not rewrite the links inside the change, which now sits two levels
+deeper: check them, as every other link of the repository's Markdown. Then rewrite the paragraph of the change in
 [openspec/README.md](../openspec/README.md) into the table of current specifications, validate strictly, and bring
 that to `main` by a pull request of its own (`chore/archive-<change>`): `main` takes nothing else.
