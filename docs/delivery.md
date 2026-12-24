@@ -1,88 +1,86 @@
 # Delivering a change
 
-Since December 2026 every change has reached `main` as a pull request (#3, #4, #5), merged without a merge
-commit: #3 and #4 were squashed, #5 had one commit and was rebased, which is why its subject carries no number. A
-ruleset named `main` asks for that: a pull request, the `test` check of CI green, the branch up to date with `main`,
-a linear history. Administrators can bypass the ruleset, and earlier commits went straight to `main`; a pull
-request is the way a change is delivered.
+A change is delivered once it is accepted:
 
 ```text
-branch → checks → gh pr create → CI on Linux and macOS → merge → git pull → (an OpenSpec change) archive
+development → review and acceptance → rework → acceptance again → approval → delivery
 ```
 
-## 1. A branch
+The agent asks for the approval once and delivers everything it covers. Three rules keep a delivery short: one
+approval is the whole chain, the macOS job is not waited for, and a red check outside the change gets one rerun.
+
+## 1. Development and acceptance
+
+- Work on a branch off `main`: `feat/<topic>`, `fix/<topic>`, `docs/<topic>` or `chore/<topic>`. A worktree on a
+  detached HEAD keeps its uncommitted changes: `git switch -c feat/<topic>` there.
+- Open the pull request before the review. Review, rework and the second acceptance happen on it, and CI runs on
+  every push: `git push -u origin <branch>`, then `gh pr create`.
+- Before asking for acceptance: `bun run check`; for a change to the page, `bun run ui-check` and the guide
+  screenshots as [CONTRIBUTING.md](../CONTRIBUTING.md) says; for a change recorded in OpenSpec, the strict
+  validation named in [openspec/README.md](../openspec/README.md).
+
+## 2. Approval
+
+Delivery starts only by an explicit approval. The agent asks for it when the pull request is ready and the check
+the ruleset of `main` requires is green, and reads no earlier remark as one. One approval covers the whole chain up
+to the updated local build: no stops and no questions inside it, and one report at the end. Until then nothing is
+merged and `main` is not touched.
+
+## 3. Delivery through gh (the default)
+
+1. The required check is `test` on Linux. The macOS job is not required, macOS is not supported yet, and GitHub
+   often has no runner for it: do not wait for it. When `test` is red for a reason outside the change (a flaky
+   test, a runner that was never given, a job that hung), rerun it once. Red again: stop, say so in two lines, and
+   ask whether to deliver locally (section 4).
+2. Merge: `gh pr merge <n> --squash`. Merge commits are disabled and GitHub deletes the branch. The commits of the
+   branch are not ancestors of `main`, so the local branch is deleted and not merged: `git branch -D <branch>`.
+3. A change recorded in OpenSpec is archived in the same pass, as its schema asks once the review requirement is
+   satisfied, and the merged pull request is that requirement. On a branch `chore/archive-<change>` off the updated
+   `main`:
+
+   ```bash
+   npm exec --yes --package=@fission-ai/openspec@2.0.0 -- openspec archive <change> --yes
+   ```
+
+   It moves the change to `openspec/changes/archive/<date>-<change>/` and merges its deltas into
+   `openspec/specs/`. It does not rewrite the links inside the change, which now sits two levels deeper: check
+   them. Rewrite the paragraph of the change in [openspec/README.md](../openspec/README.md) into the current
+   specifications, validate strictly, open the pull request and merge it once its `test` is green.
+4. Update the local build (section 5).
+
+## 4. Delivery locally
+
+Only when the approval says so; otherwise section 3. Administrators may bypass the ruleset of `main`, which is
+what makes this possible, and the history stays linear. In the checkout of `main`:
 
 ```bash
-git fetch origin
-git switch -c feat/<topic> origin/main   # the kinds the history uses: feat, fix, docs, chore
+git fetch origin && git merge --ff-only <branch>   # rebase the branch onto main first when main moved
+git push origin main
 ```
 
-A worktree on a detached HEAD, which is what coding agents usually get, keeps its uncommitted changes when it
-switches: `git switch -c feat/<topic>` there. Keep the checkout of `main` clean: changes left in it are in the way
-when `main` is pulled after the merge.
+An OpenSpec change is archived the same way, committed to `main` directly. Then update the local build (section 5).
 
-## 2. Before the pull request
+## 5. The local build
 
-- `bun run check`: typecheck, tests, `bun audit`, exact versions, semgrep, gitleaks.
-- What CI runs, on Linux and on macOS (`.github/workflows/ci.yml`): `bun install --frozen-lockfile`,
-  `bun run typecheck`, `bun test --isolate`. After a change to `package.json`, run `bun install` so `bun.lock` follows.
-- A change to the page: `bun run ui-check` and the guide screenshots, as [CONTRIBUTING.md](../CONTRIBUTING.md) says.
-- A change recorded in OpenSpec: the strict validation named in [openspec/README.md](../openspec/README.md).
-
-## 3. The pull request
-
-```bash
-git push -u origin feat/<topic>
-gh pr create       # the commit's subject as the title; what changed, how it was verified and what is left as the body
-gh pr checks --watch
-```
-
-CI runs on every push and on the pull request. `test` is the check the ruleset requires. `test-macos` is not:
-macOS is not supported yet, and GitHub often has no runner for it, so the job is cancelled after fifteen minutes in
-the queue and the pull request reads "unstable" all the same. Read it when it has run; do not wait for it.
-
-When `main` moved since the branch was cut, bring the branch up to date before merging; the history stays linear:
-
-```bash
-git fetch origin && git rebase origin/main && git push --force-with-lease
-```
-
-No approving review is required: whoever made the change reads the diff and the checks. An agent that opened the
-pull request leaves the merge to the owner of the repository, unless it was told to merge.
-
-## 4. Merge, then pull
-
-```bash
-gh pr merge <n> --squash   # merge commits are disabled; GitHub deletes the branch on the remote
-```
-
-The commit that lands on `main` is a new one: the commits of the branch are not its ancestors. The local branch is
-therefore neither merged into anything nor rebased onto anything. It is deleted.
+`main` has one checkout, the one `git worktree list` shows on it. The installed binary is `~/.local/bin/stet`.
 
 ```bash
 git switch main && git pull --ff-only
-git branch -D feat/<topic>   # in a worktree: remove the worktree instead
+bun install --frozen-lockfile
+bun run install:local        # bun run build, then dist/stet is copied to ~/.local/bin/stet
 ```
 
-`git pull` is refused while the checkout has uncommitted changes to files the pull brings: commit or stash them first.
-
-A release is a version bump by pull request, then the tag `vX.Y.Z` on `main`: [Releases](../CONTRIBUTING.md#releases).
-
-## 5. An OpenSpec change, after the merge
-
-A task of `tasks.md` is done when it is implemented and verified: its box gets an `x` as the work goes, not at
-delivery. Archiving is not a task. It is written as plain bullets under `## Workflow follow-up`, in the words of
-OpenSpec's schema: "Archive the change after the project's review requirements are satisfied. Verify the archived
-result." Here the review requirement is the merged pull request. So, once `main` is pulled and every task of the
-change is checked:
+Uncommitted work in that checkout is not lost and not guessed at. First tell, changing nothing, whether the update
+applies over it:
 
 ```bash
-npm exec --yes --package=@fission-ai/openspec@2.0.0 -- openspec archive <change> --yes
+S=$(git stash create)
+[ -n "$S" ] && git merge-tree --write-tree --merge-base=HEAD origin/main "$S"
 ```
 
-This merges the spec deltas of the change into `openspec/specs/<capability>/spec.md` and moves the change to
-`openspec/changes/archive/<date>-<change>/`. It warns about a task left unchecked and goes on only because of
-`--yes`, so there should be none. It does not rewrite the links inside the change, which now sits two levels
-deeper: check them, as every other link of the repository's Markdown. Then rewrite the paragraph of the change in
-[openspec/README.md](../openspec/README.md) into the table of current specifications, validate strictly, and bring
-that to `main` by a pull request of its own (`chore/archive-<change>`): `main` takes nothing else.
+An empty `S` means there is nothing to reconcile: pull. Exit status 0 means the work and the update do not meet:
+`git stash`, `git pull --ff-only`, `git stash pop`. Exit status 1 comes with a `CONFLICT` line: stop, name the
+files, and leave the update to the owner of the work. (`git stash create` looks at tracked files only; an untracked
+file in the way of the update makes `git pull` refuse and change nothing.)
+
+A release is a version bump by pull request, then the tag `vX.Y.Z` on `main`: [Releases](../CONTRIBUTING.md#releases).

@@ -1,8 +1,8 @@
 # Contributing
 
 Bug reports and pull requests are welcome. For a larger change, open an issue first so we can agree on the
-approach before you spend time on it. How a change reaches `main` — a branch, a pull request, CI, a merge, then
-`git pull` — is in [docs/delivery.md](docs/delivery.md); [AGENTS.md](AGENTS.md) is where an agent starts.
+approach before you spend time on it. How a change is delivered, from the approval to `main` and the updated local
+build, is in [docs/delivery.md](docs/delivery.md); [AGENTS.md](AGENTS.md) is where an agent starts.
 
 ## Setup
 
