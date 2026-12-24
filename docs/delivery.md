@@ -37,8 +37,9 @@ gh pr create       # the commit's subject as the title; what changed, how it was
 gh pr checks --watch
 ```
 
-CI runs on every push and on the pull request. `test` is the check the ruleset requires. `test-macos` is not
-required, but it is expected green too: it is the first run of most changes on macOS.
+CI runs on every push and on the pull request. `test` is the check the ruleset requires. `test-macos` is not:
+macOS is not supported yet, and GitHub often has no runner for it, so the job is cancelled after fifteen minutes in
+the queue and the pull request reads "unstable" all the same. Read it when it has run; do not wait for it.
 
 When `main` moved since the branch was cut, bring the branch up to date before merging; the history stays linear:
 
