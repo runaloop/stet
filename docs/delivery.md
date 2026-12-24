@@ -81,6 +81,7 @@ npm exec --yes --package=@fission-ai/openspec@2.0.0 -- openspec archive <change>
 
 This merges the spec deltas of the change into `openspec/specs/<capability>/spec.md` and moves the change to
 `openspec/changes/archive/<date>-<change>/`. It warns about a task left unchecked and goes on only because of
-`--yes`, so there should be none. Then rewrite the paragraph of the change in
+`--yes`, so there should be none. It does not rewrite the links inside the change, which now sits two levels
+deeper: check them, as every other link of the repository's Markdown. Then rewrite the paragraph of the change in
 [openspec/README.md](../openspec/README.md) into the table of current specifications, validate strictly, and bring
 that to `main` by a pull request of its own (`chore/archive-<change>`): `main` takes nothing else.
