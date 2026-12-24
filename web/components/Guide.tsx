@@ -452,6 +452,8 @@ export function GuideView({ from, to }: { from: string; to: string }) {
     const nav: CodeHandle = {
       revealCursor: (c, align) => latest.current.revealCursor(c, align),
       cursorElement: (c) => latest.current.lineElement(c),
+      // the Guide's code is not navigated: gd and Ctrl+click say so
+      placeOf: () => null,
       inSight: () => latest.current.inSight(),
       startComment: (range) => latest.current.startComment(range),
       submitComment: (body, mode) => latest.current.submitComment(body, mode),

@@ -1,0 +1,99 @@
+(program [0, 0] - [10, 0]
+  (comment [0, 0] - [0, 23])
+  (import_statement [1, 0] - [1, 75]
+    (import_clause [1, 7] - [1, 57]
+      (identifier [1, 7] - [1, 15])
+      (named_imports [1, 17] - [1, 57]
+        (import_specifier [1, 19] - [1, 22]
+          name: (identifier [1, 19] - [1, 22]))
+        (import_specifier [1, 24] - [1, 30]
+          name: (identifier [1, 24] - [1, 30]))
+        (import_specifier [1, 32] - [1, 36]
+          name: (identifier [1, 32] - [1, 36]))
+        (import_specifier [1, 38] - [1, 44]
+          name: (identifier [1, 38] - [1, 44]))
+        (import_specifier [1, 46] - [1, 55]
+          name: (identifier [1, 51] - [1, 55]))))
+    source: (string [1, 63] - [1, 74]
+      (string_fragment [1, 64] - [1, 73])))
+  (import_statement [2, 0] - [2, 42]
+    (import_clause [2, 7] - [2, 17]
+      (named_imports [2, 7] - [2, 17]
+        (import_specifier [2, 9] - [2, 15]
+          name: (identifier [2, 9] - [2, 15]))))
+    source: (string [2, 23] - [2, 41]
+      (string_fragment [2, 24] - [2, 40])))
+  (export_statement [4, 0] - [9, 1]
+    declaration: (function_declaration [4, 7] - [9, 1]
+      name: (identifier [4, 16] - [4, 20])
+      parameters: (formal_parameters [4, 20] - [4, 52]
+        (required_parameter [4, 21] - [4, 30]
+          pattern: (identifier [4, 21] - [4, 22])
+          type: (type_annotation [4, 22] - [4, 30]
+            (predefined_type [4, 24] - [4, 30])))
+        (required_parameter [4, 32] - [4, 51]
+          pattern: (identifier [4, 32] - [4, 37])
+          type: (type_annotation [4, 37] - [4, 45]
+            (predefined_type [4, 39] - [4, 45]))
+          value: (string [4, 48] - [4, 51]
+            (string_fragment [4, 49] - [4, 50]))))
+      return_type: (type_annotation [4, 52] - [4, 60]
+        (predefined_type [4, 54] - [4, 60]))
+      body: (statement_block [4, 61] - [9, 1]
+        (lexical_declaration [5, 2] - [5, 30]
+          (variable_declarator [5, 8] - [5, 29]
+            name: (identifier [5, 8] - [5, 11])
+            value: (new_expression [5, 14] - [5, 29]
+              constructor: (identifier [5, 18] - [5, 21])
+              arguments: (arguments [5, 21] - [5, 29]
+                (identifier [5, 22] - [5, 28])))))
+        (lexical_declaration [6, 2] - [6, 26]
+          (variable_declarator [6, 8] - [6, 25]
+            name: (identifier [6, 8] - [6, 13])
+            value: (call_expression [6, 16] - [6, 25]
+              function: (identifier [6, 16] - [6, 22])
+              arguments: (arguments [6, 22] - [6, 25]
+                (identifier [6, 23] - [6, 24])))))
+        (lexical_declaration [7, 2] - [7, 49]
+          (variable_declarator [7, 8] - [7, 48]
+            name: (identifier [7, 8] - [7, 9])
+            value: (call_expression [7, 12] - [7, 48]
+              function: (identifier [7, 12] - [7, 20])
+              arguments: (arguments [7, 20] - [7, 48]
+                (identifier [7, 21] - [7, 27])
+                (object [7, 29] - [7, 47]
+                  (pair [7, 31] - [7, 39]
+                    key: (property_identifier [7, 31] - [7, 32])
+                    value: (identifier [7, 34] - [7, 39]))
+                  (pair [7, 41] - [7, 45]
+                    key: (property_identifier [7, 41] - [7, 42])
+                    value: (number [7, 44] - [7, 45])))))))
+        (return_statement [8, 2] - [8, 75]
+          (call_expression [8, 9] - [8, 74]
+            function: (identifier [8, 9] - [8, 15])
+            arguments: (arguments [8, 15] - [8, 74]
+              (template_string [8, 16] - [8, 73]
+                (template_substitution [8, 17] - [8, 25]
+                  (identifier [8, 19] - [8, 24]))
+                (string_fragment [8, 25] - [8, 26])
+                (template_substitution [8, 26] - [8, 38]
+                  (member_expression [8, 28] - [8, 37]
+                    object: (identifier [8, 28] - [8, 32])
+                    property: (property_identifier [8, 33] - [8, 37])))
+                (string_fragment [8, 38] - [8, 40])
+                (template_substitution [8, 40] - [8, 44]
+                  (identifier [8, 42] - [8, 43]))
+                (string_fragment [8, 44] - [8, 45])
+                (template_substitution [8, 45] - [8, 72]
+                  (call_expression [8, 47] - [8, 71]
+                    function: (member_expression [8, 47] - [8, 55]
+                      object: (identifier [8, 47] - [8, 50])
+                      property: (property_identifier [8, 51] - [8, 55]))
+                    arguments: (arguments [8, 55] - [8, 71]
+                      (object [8, 56] - [8, 70]
+                        (pair [8, 58] - [8, 62]
+                          key: (property_identifier [8, 58] - [8, 59])
+                          value: (number [8, 61] - [8, 62]))
+                        (pair [8, 64] - [8, 68]
+                          key: (property_identifier [8, 64] - [8, 65])
+                          value: (number [8, 67] - [8, 68]))))))))))))))

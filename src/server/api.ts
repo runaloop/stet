@@ -13,7 +13,7 @@ import type { Intent, ResolveReason, ReviewRow, Verdict } from "../core/store/db
 import { gitState } from "../core/gitstate.ts";
 import { requireGuide } from "../core/guide.ts";
 import type { ModuleSpec } from "../core/module.ts";
-import { actionOf, actionsOf, enabled } from "../core/modules.ts";
+import { actionOf, actionsOf, built, enabled } from "../core/modules.ts";
 import type { Watcher } from "./watch.ts";
 
 /** The "now" the server pinned for a review, and when it took it. */
@@ -38,7 +38,8 @@ type Handler = (s: ServerState, req: Request, url: URL, params: Params) => Promi
 
 const routes: { method: string; pattern: RegExp; keys: string[]; handler: Handler }[] = [];
 
-function route(method: string, path: string, handler: Handler): void {
+/** `:name` in a path is a parameter of one segment. */
+function compile(path: string): { pattern: RegExp; keys: string[] } {
   const keys: string[] = [];
   const pattern = new RegExp(
     "^" + path.replace(/:(\w+)/g, (_, k: string) => {
@@ -46,7 +47,17 @@ function route(method: string, path: string, handler: Handler): void {
       return "([^/]+)";
     }) + "$",
   );
-  routes.push({ method, pattern, keys, handler });
+  return { pattern, keys };
+}
+
+const paramsOf = (m: RegExpExecArray, keys: string[]): Params => {
+  const params: Params = {};
+  keys.forEach((k, i) => (params[k] = decodeURIComponent(m[i + 1]!)));
+  return params;
+};
+
+function route(method: string, path: string, handler: Handler): void {
+  routes.push({ method, ...compile(path), handler });
 }
 
 async function body<T>(req: Request): Promise<T> {
@@ -448,24 +459,51 @@ route("POST", "/api/actions/:id", async (s, req, url, params) => {
   return { launch, launched: false, command: launch.kind === "url" ? launch.url : launchCommand(launch).shell };
 });
 
+/** A handler's answer as JSON, or its error as the core's endpoints report one. */
+async function answer(run: () => Promise<unknown>): Promise<Response> {
+  try {
+    const data = await run();
+    if (data instanceof Response) return data;
+    return Response.json(data ?? { ok: true });
+  } catch (e) {
+    if (e instanceof StetError) {
+      const status = e.exitCode === 2 ? 404 : e.exitCode === 3 ? 409 : 400;
+      return Response.json({ error: { code: e.code, message: e.message } }, { status });
+    }
+    return Response.json({ error: { code: "internal", message: (e as Error).message } }, { status: 500 });
+  }
+}
+
+/**
+ * The endpoint of a module at `/api/<id><path>`: null when no built module with endpoints has that id, a refusal when
+ * it has and is off in the repository.
+ */
+async function moduleRoute(s: ServerState, req: Request, url: URL): Promise<Response | null> {
+  const m = /^\/api\/([^/]+)(\/.*)?$/.exec(url.pathname);
+  const modules = s.modules ?? built();
+  const owner = m ? modules.find((x) => x.id === m[1] && x.routes?.length) : undefined;
+  if (!owner || !m) return null;
+  if (!enabled(s.ctx, modules).includes(owner)) {
+    return answer(() => {
+      throw usage(`${req.method} ${url.pathname} belongs to the ${owner.id} module, which is off in this repository: stet config set modules.${owner.id} on`);
+    });
+  }
+  for (const r of owner.routes ?? []) {
+    const { pattern, keys } = compile(r.path);
+    const hit = r.method === req.method ? pattern.exec(m[2] ?? "/") : null;
+    if (hit) return answer(() => r.handle(s.ctx, req, url, paramsOf(hit, keys)));
+  }
+  return null;
+}
+
 export async function handleApi(s: ServerState, req: Request, url: URL): Promise<Response> {
   for (const r of routes) {
     if (r.method !== req.method) continue;
     const m = r.pattern.exec(url.pathname);
     if (!m) continue;
-    const params: Params = {};
-    r.keys.forEach((k, i) => (params[k] = decodeURIComponent(m[i + 1]!)));
-    try {
-      const data = await r.handler(s, req, url, params);
-      if (data instanceof Response) return data;
-      return Response.json(data ?? { ok: true });
-    } catch (e) {
-      if (e instanceof StetError) {
-        const status = e.exitCode === 2 ? 404 : e.exitCode === 3 ? 409 : 400;
-        return Response.json({ error: { code: e.code, message: e.message } }, { status });
-      }
-      return Response.json({ error: { code: "internal", message: (e as Error).message } }, { status: 500 });
-    }
+    return answer(() => r.handler(s, req, url, paramsOf(m, r.keys)));
   }
+  const own = await moduleRoute(s, req, url);
+  if (own) return own;
   return Response.json({ error: { code: "not_found", message: `no route ${req.method} ${url.pathname}` } }, { status: 404 });
 }

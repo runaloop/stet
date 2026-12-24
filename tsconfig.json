@@ -16,5 +16,6 @@
     "verbatimModuleSyntax": true,
     "resolveJsonModule": true
   },
-  "include": ["src", "web", "modules", "test", "skill", "scripts"]
+  "include": ["src", "web", "modules", "test", "skill", "scripts"],
+  "exclude": ["modules/*/fixtures"]
 }

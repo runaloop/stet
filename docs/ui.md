@@ -172,6 +172,49 @@ goes with that review only, and the agent writes the guide whatever the size of 
 brings a guide you asked for opens on the Guide tab the first time it is on the right; after that the tab stays as
 you left it.
 
+## Go to the definition (experimental)
+
+With `stet config set modules.nav on`, a name in code can be followed to where it is declared: `gd` on the Changes
+page and in the code of a thread's page, for the selected name, else the name under the pointer, else the name last
+clicked, else the names of the cursor line (several that are declared somewhere: a choice lists them, each with its place and how it was found);
+`Ctrl+click` (`Cmd+click` on a Mac) on a name wherever code is shown: the diff, a thread's code, a preview, so that
+one definition leads to the next. The definition opens in a preview, as a jump: `Esc` closes the preview and `Ctrl+O`
+goes back a step at a time.
+
+Which name `gd` and `gu` act on is shown before a key is pressed, by one strong mark, a tint with a solid underline:
+the name under the pointer while the pointer rests on one that has a definition, else the name last clicked. A plain
+click on a name keeps it as that name while the pointer is on no other, so that a line with several names needs no
+choice; the mark goes with another click, a move of the cursor by the keys, `Esc`, a jump or another page. In a
+preview, which has no cursor of its own, that is how a name is picked for the keys. While the pointer rests on another
+name that has a definition, the clicked one steps back to a dotted underline, and it is the strong one again once the
+pointer has left. A name under the pointer is marked the same moment the lookup has a definition for it, and after a
+moment a note beside it says where the definition is and what the keys do. On the line of the cursor every name that
+`gd` can follow has a dotted underline, save the one marked strongly; when no name is marked strongly and the line has
+exactly one name to follow, that one has a solid underline instead: that is where `gd` goes. A local, a parameter and a
+name that nothing declares are not marked. What a line has is asked of the server once for the page; when the lookup
+cannot run nothing is marked and nothing is said, until `gd` or `Ctrl+click` is asked for the reason.
+
+`gu` finds where a name is used, by the search a double-click starts (the whole word in all files, `n` and `N`
+between the matches), for the same choice of a name: the selected one, else the one under the pointer, else the one
+last clicked, else the names of the cursor line that have a definition. One is searched for at once; several are a choice. So from a definition open
+in a preview: click its name and press `gu`.
+
+The declaration is looked for by syntax, with the tree-sitter CLI of the machine and its grammars, in the
+version the line belongs to (the old side at "from", the new side at "to"): in the file itself, then in the
+files it imports, then in the whole tree. The first step that has an answer is the only one asked, and there is no
+type inference: a name is a name, so a constant and a method of the same name are both answers. On the line that
+declares the name there is nowhere to go, and neither from a line that uses a local or a parameter of its own
+function: that name is the function's, whatever else is called the same. TypeScript, TSX, JavaScript, Python and
+Kotlin are read; a file of another language says so.
+
+When the lookup cannot run (no tree-sitter, one older than 0.26, no grammar for the language), a note says why and
+a dialog stays open with the commands that fix it, the same ones `stet nav status` prints: both ways of adding a
+grammar, `:TSInstall <language>` in Neovim or `tree-sitter build -o ~/.local/share/stet/grammars/<language>.so`
+with the CLI. A grammar added while the server runs is used by the next `gd`. The tool and the grammars come from
+the server's environment (`STET_TREE_SITTER`, `STET_GRAMMARS`) and from Neovim's, Helix's and stet's own directories,
+never from the repository. `stet nav def <path>:<line> [--name <name>] [--at <ref>]` is the same lookup from the
+terminal.
+
 ## Keys
 
 Vim-style, modelled on [LazyVim](https://www.lazyvim.org). `?` shows every key with a filter box; `Space s k`
@@ -208,6 +251,8 @@ picture (an image, an SVG shown as a picture) is one stop:
 | `zo` / `zc` / `za`, `zR` / `zM` | open / close the file under the cursor, all files |
 | `/` · `Space /` | search the diff · search all files of the version |
 | `*` · `Space s w` · double-click | find where the selected word (or the double-clicked name) is used, in all files |
+| `gd` · `Ctrl+click` on a name | go to the definition of a name: the selected one, the one under the pointer, the one last clicked, or one of the cursor line's, with `modules.nav` on ([definition](#go-to-the-definition-experimental)) |
+| `gu` | find where a name is used, in all files: the selected one, the one under the pointer, the one last clicked, or one of the cursor line's, with `modules.nav` on ([definition](#go-to-the-definition-experimental)) |
 | `]v` / `[v`, `}` / `{` | move "to", move "from" one version |
 | `Space Space` | find a file of the diff (fuzzy) |
 | `Space f v` | find a version by number or label: `Enter` what changed in it, `Shift+Enter` / `Ctrl+Enter` make it from / to |

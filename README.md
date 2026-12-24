@@ -98,6 +98,8 @@ All commands print JSON when piped or with `--json`, except `stet export`, which
 | `stet tui [--review <id>]` | experimental: review in the terminal, in columns as in the web: the threads, a thread's code and conversation, replies, resolve, drafts and submit; the Changes tab between any two versions, with comments on a range of lines, search, and the file and version finders (pictures, rendered Markdown and the guide open in the browser with `g x`). It talks to the same server as the web UI, starting it when none of this build runs |
 | `stet version create [--label] [--at <commit>] [--guide <file>]` | snapshot the working tree (or the index) as the next version, or make a commit one; `--guide` (experimental) stores the agent's guide to it: numbered steps in Markdown, each ending in its lines (`path:a-b`, or a path for the file's whole change), shown in the Changes page's Guide tab. A path or range the version does not have refuses the version |
 | `stet guide [N]` | print a version's guide (the latest version's by default) |
+| `stet nav def <path>:<line> [--name <n>] [--at <ref>]` | experimental, with `modules.nav` on: where a name is declared, by syntax (tree-sitter): in the file, then in the files it imports, then in the whole tree. Without `--name`, every name of the line; exit 2 when nothing is found |
+| `stet nav status` | experimental: the tree-sitter found, the grammar of each language, and how to add a missing one |
 | `stet versions diff <a> <b>` | files and thread placements between two refs (`base`, `N`, `latest`, `now`, `empty`, sha) |
 | `stet blame <path>:<a>-<b> [--at N\|now]` | where each line came from: the version that brought it (or `base`, or `now`), the round of review it answered and the threads that version answered, e.g. `40-44  v3 (round 2) · fixed #12 "cache invalidation on logout"`: a `fixed` thread anchored on the line, else a `fixed` or `answered` reply that names the file (`(named)`, with its `file:line` when it gives one), else a fix in the same file (`(same file)`); at the latest version by default |
 | `stet threads list [--needs-reply] [--unread] [--state changed,outdated] [--new-since N] [--file glob] [--settled]` | threads; `--settled`: the ones resolved with a message for the agent to act on |
@@ -131,6 +133,7 @@ Stored per repository with `stet config set <key> <value>`:
 | `compare.collapse` | lock files | comma-separated globs that always fold (generated code, lock files) |
 | `compare.order` | `kinds` | a preset: `kinds` (code; resources, build and config; changed tests; mocks; docs) or one an enabled module adds; or groups of your own, `code; config: **/*.json, …; tests; mocks; docs: **/*.md, docs/**`: top to bottom, `;` between groups, globs after `name:`; first match wins, a group without globs takes the rest, `tests` takes the changed tests of `compare.tests`, `mocks` the other files with the word mock or mocks in their path (`__mocks__/`, `cart.mock.json`, `MockPricingApi.kt`) ahead of any glob. A single word is a preset's name; `config set` refuses one no preset has |
 | `modules.images` | `on` | `off`: images show as binary or text changes, not as pictures; no zoom keys and no comments on an area of an image. Threads already on an area stay, and `stet thread show` and `export` still describe them |
+| `modules.nav` | `off` | `on`: go to the definition of a name with tree-sitter: `gd` on the Changes page and in a thread's code, `gu` for where a name is used, Ctrl+click (Cmd+click) on a name wherever code is shown; the name they act on is marked strongly (the one under the pointer, else the one last clicked), and the names that can be followed are underlined on the line of the cursor. TypeScript, TSX, JavaScript, Python and Kotlin; it needs a tree-sitter 0.26+ on the server's `PATH` and its grammars: `stet nav status` says what was found and how to add one |
 | `agent.guide` | `on` | `on`: the agent adds a guide (experimental) to the first version of a task and to rounds that changed more than the threads asked; `off`: only when a review asks for one. Also the Drafts page's **Guides in this repository** switch. `stet status` tells the agent which (`guide`: `requested`, `on` or `off`) |
 
 The "Editor" button runs the command in `STET_EDITOR`, set in the environment of `stet serve`, e.g.
@@ -139,6 +142,13 @@ It is not stored in the repository on purpose: anything the agent can write ther
 command that runs when you click. `{file}` is the absolute path, `{path}` the path in the repository.
 Without `STET_EDITOR` the button copies the command instead, from `$VISUAL` or `$EDITOR`. Either way it is
 the command `stet open <id> --print` gives.
+
+The tree-sitter of the `nav` module is found the same way, never in the repository: `STET_TREE_SITTER`
+names the executable when the server's `PATH` does not reach it, and `STET_GRAMMARS` names directories with
+grammars, separated as the `PATH` is:
+`STET_TREE_SITTER=/path/to/tree-sitter STET_GRAMMARS=/path/to/grammars stet serve`. Unset, the grammars of
+Neovim (`~/.local/share/nvim/site/parser`, where `:TSInstall <language>` puts them), of Helix
+(`~/.local/share/helix/runtime/grammars`) and stet's own `~/.local/share/stet/grammars` are used.
 
 ## Keys
 
@@ -154,6 +164,8 @@ The web UI is keyboard-first, vim-style, with `Space` as the leader. The ones to
 | `[` / `]` | a thread's timeline: the previous or next version |
 | `x` | resolve the thread |
 | `/` · `*` | search the diff · find where the selected name is used |
+| `gd` | go to the definition of a name: the selected one, the one under the pointer, the one last clicked, or one of the cursor line's (with `modules.nav` on; Ctrl+click on a name anywhere in code) |
+| `gu` | find where a name is used, in all files: the selected one, the one under the pointer, the one last clicked, or one of the cursor line's (with `modules.nav` on) |
 | `Space g b` | where the line came from: the version, its round, the thread its fix answered |
 | `Space` · `?` | what can follow the leader · every key, with a filter |
 

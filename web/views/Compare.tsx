@@ -56,7 +56,7 @@ import {
   spotThread,
 } from "../compare.ts";
 import { bindContextBars } from "../lib/context-bars.ts";
-import { MARK_CSS, paintMarks } from "../lib/marks.ts";
+import { MARK_CSS, drawnLines, paintMarks } from "../lib/marks.ts";
 import { CHUNK, expansionOf, newLineOf, textLines, withSpan, type Reveal } from "../../src/ui/reveal.ts";
 import { rowPosition, type Cursor, type LineRange, type Seen } from "../../src/ui/cursor.ts";
 import { compareOrder } from "../../src/ui/nav.ts";
@@ -686,6 +686,18 @@ export function CompareView({ from, to }: { from: string; to: string }) {
     return rowElement(v, c.path, side, line);
   };
 
+  // the other way round: which file, side and line a drawn line element is (a context line is both sides; the new one is named)
+  const placeOf = (el: Element): { path: string; side: Side; line: number } | null => {
+    const v = view.current as CodeView<never> | null;
+    if (!v) return null;
+    // every file is drawn in the same box, so the file is the item whose element holds the line, through the shadow root
+    const items = v.getRenderedItems();
+    let item: { element: Element; id: string } | undefined;
+    for (let at: Element | null = el; at && !item; at = at.parentElement ?? ((at.getRootNode() as Partial<ShadowRoot>).host ?? null)) item = items.find((r) => r.element === at);
+    const at = item ? drawnLines(item.element).find((r) => r.el === el)?.at[0] : undefined;
+    return item && at ? { path: item.id, side: at[0], line: at[1] } : null;
+  };
+
   const inSight = (): Seen[] => {
     const h = host.current;
     const v = view.current as CodeView<never> | null;
@@ -780,8 +792,8 @@ export function CompareView({ from, to }: { from: string; to: string }) {
     else place();
   };
 
-  const latest = useRef({ data, pending, from, to, rid, order, visible, startThread, createThread, createRestore, cancelPending, scrollToThread, scrollToLine, showHit, scrollToFile, revealCursor, cursorElement, inSight, startComment, pageRows, pageFrom, openTarget, switchView, wholeFile });
-  latest.current = { data, pending, from, to, rid, order, visible, startThread, createThread, createRestore, cancelPending, scrollToThread, scrollToLine, showHit, scrollToFile, revealCursor, cursorElement, inSight, startComment, pageRows, pageFrom, openTarget, switchView, wholeFile };
+  const latest = useRef({ data, pending, from, to, rid, order, visible, startThread, createThread, createRestore, cancelPending, scrollToThread, scrollToLine, showHit, scrollToFile, revealCursor, cursorElement, placeOf, inSight, startComment, pageRows, pageFrom, openTarget, switchView, wholeFile });
+  latest.current = { data, pending, from, to, rid, order, visible, startThread, createThread, createRestore, cancelPending, scrollToThread, scrollToLine, showHit, scrollToFile, revealCursor, cursorElement, placeOf, inSight, startComment, pageRows, pageFrom, openTarget, switchView, wholeFile };
 
   const firstRange = useRef(`${from}..${to}`);
   useEffect(() => {
@@ -826,6 +838,7 @@ export function CompareView({ from, to }: { from: string; to: string }) {
       showCode: (path: string, stop: number, side: "old" | "new") => latest.current.switchView(path, "code", { stop, side }),
       revealCursor: (c: Cursor, align?: "nearest" | "center") => latest.current.revealCursor(c, align),
       cursorElement: (c: Cursor) => latest.current.cursorElement(c),
+      placeOf: (el: Element) => latest.current.placeOf(el),
       inSight: () => latest.current.inSight(),
       startComment: (range: LineRange) => latest.current.startComment(range),
       submitComment: (body: string, mode: "draft" | "now") => latest.current.createThread(body, mode),

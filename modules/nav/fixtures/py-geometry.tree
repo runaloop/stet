@@ -1,0 +1,58 @@
+(module [0, 0] - [16, 0]
+  (comment [0, 0] - [0, 27])
+  (function_definition [1, 0] - [2, 17]
+    name: (identifier [1, 4] - [1, 9])
+    parameters: (parameters [1, 9] - [1, 12]
+      (identifier [1, 10] - [1, 11]))
+    body: (block [2, 4] - [2, 17]
+      (return_statement [2, 4] - [2, 17]
+        (binary_operator [2, 11] - [2, 17]
+          left: (identifier [2, 11] - [2, 12])
+          right: (integer [2, 15] - [2, 17])))))
+  (function_definition [5, 0] - [6, 16]
+    name: (identifier [5, 4] - [5, 8])
+    parameters: (parameters [5, 8] - [5, 14]
+      (identifier [5, 9] - [5, 10])
+      (identifier [5, 12] - [5, 13]))
+    body: (block [6, 4] - [6, 16]
+      (return_statement [6, 4] - [6, 16]
+        (binary_operator [6, 11] - [6, 16]
+          left: (identifier [6, 11] - [6, 12])
+          right: (identifier [6, 15] - [6, 16])))))
+  (class_definition [9, 0] - [15, 35]
+    name: (identifier [9, 6] - [9, 11])
+    body: (block [10, 4] - [15, 35]
+      (function_definition [10, 4] - [12, 18]
+        name: (identifier [10, 8] - [10, 16])
+        parameters: (parameters [10, 16] - [10, 28]
+          (identifier [10, 17] - [10, 21])
+          (identifier [10, 23] - [10, 24])
+          (identifier [10, 26] - [10, 27]))
+        body: (block [11, 8] - [12, 18]
+          (expression_statement [11, 8] - [11, 18]
+            (assignment [11, 8] - [11, 18]
+              left: (attribute [11, 8] - [11, 14]
+                object: (identifier [11, 8] - [11, 12])
+                attribute: (identifier [11, 13] - [11, 14]))
+              right: (identifier [11, 17] - [11, 18])))
+          (expression_statement [12, 8] - [12, 18]
+            (assignment [12, 8] - [12, 18]
+              left: (attribute [12, 8] - [12, 14]
+                object: (identifier [12, 8] - [12, 12])
+                attribute: (identifier [12, 13] - [12, 14]))
+              right: (identifier [12, 17] - [12, 18])))))
+      (function_definition [14, 4] - [15, 35]
+        name: (identifier [14, 8] - [14, 12])
+        parameters: (parameters [14, 12] - [14, 18]
+          (identifier [14, 13] - [14, 17]))
+        body: (block [15, 8] - [15, 35]
+          (return_statement [15, 8] - [15, 35]
+            (call [15, 15] - [15, 35]
+              function: (identifier [15, 15] - [15, 19])
+              arguments: (argument_list [15, 19] - [15, 35]
+                (attribute [15, 20] - [15, 26]
+                  object: (identifier [15, 20] - [15, 24])
+                  attribute: (identifier [15, 25] - [15, 26]))
+                (attribute [15, 28] - [15, 34]
+                  object: (identifier [15, 28] - [15, 32])
+                  attribute: (identifier [15, 33] - [15, 34]))))))))))

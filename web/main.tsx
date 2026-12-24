@@ -13,6 +13,7 @@ import { installHistory, leftPage } from "./jumps.ts";
 import { autoSideWidth, layoutPage, swapped, toggleSwap } from "./layout.ts";
 import { takeToken } from "../src/ui/route.ts";
 import { installKeys, picker } from "./keys.ts";
+import { installModules } from "./modules.tsx";
 import "./transition.ts";
 import {
   banner,
@@ -399,6 +400,7 @@ window.addEventListener("hashchange", () => {
   void loadDetail();
 });
 installKeys();
+installModules();
 installHistory();
 window.addEventListener("dblclick", onDoubleClick, true);
 render(<App />, document.getElementById("app")!);

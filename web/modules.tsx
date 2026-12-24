@@ -70,9 +70,16 @@ export interface WebModule {
   orderPresets?: readonly OrderPreset[];
   /** Drops what it began on the Changes page and has not sent yet: Esc and another range drop it as they drop a comment on lines. */
   cancel?(): void;
+  /** Installs what it needs on the page once, built or enabled alike (a listener, say); it asks `webModules` whether it is on. */
+  install?(): void;
 }
 
 let lastOn = WEB_MODULES;
+
+/** What the built modules install on the page, once: their own checks keep an off module from acting. */
+export function installModules(): void {
+  for (const m of WEB_MODULES) m.install?.();
+}
 
 /**
  * The web parts of the modules on in the review's repository; every one built until the review says. It stays the same

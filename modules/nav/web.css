@@ -1,0 +1,12 @@
+.nav-problem { display: grid; gap: 10px; margin: 0; }
+.nav-problem p { margin: 0; color: var(--fg); }
+.nav-hint { margin: 0; padding: 8px 10px; max-height: 60vh; overflow: auto; font: 12px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; color: var(--fg); background: var(--bg-soft); border: 1px solid var(--border); border-radius: var(--radius); }
+.nav-where { margin: 0; color: var(--fg-soft); font-size: 12px; }
+/* a hint with commands in it needs the room: its dialog is wider than the others */
+.choice:has(.nav-problem) { max-width: 880px; }
+/* the note beside a name the pointer rests on: where its definition is, and what the keys do */
+.nav-tip { position: fixed; z-index: 60; max-width: min(460px, calc(100vw - 16px)); padding: 6px 10px 7px; font: 12px/1.5 var(--sans); color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 6px 18px rgb(0 0 0 / 0.12); pointer-events: none; }
+.nav-tip-where { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.nav-tip-where b { color: var(--accent); font-weight: 600; }
+.nav-tip-keys { margin-top: 3px; color: var(--fg-soft); font-size: 11px; white-space: nowrap; }
+.nav-tip kbd { display: inline-block; padding: 0 4px; font: 11px/16px var(--mono); color: var(--fg); background: var(--bg-soft); border: 1px solid var(--border); border-radius: 4px; }
