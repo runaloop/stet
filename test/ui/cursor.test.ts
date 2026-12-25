@@ -155,6 +155,23 @@ describe("fuzzy file finder", () => {
     expect(fuzzyFilter(paths, "readme", (p) => p)).toEqual(["docs/guide/README.md"]);
     expect(fuzzyFilter(paths, "", (p) => p).length).toBe(4);
   });
+
+  test("finds English paths typed on a Russian keyboard, including directories and extensions", async () => {
+    const { fuzzyFilter } = await import("../../src/ui/fuzzy.ts");
+    const paths = ["src/main.ts", "lib/main.ts", "docs/чтение.md"];
+    const find = (q: string) => fuzzyFilter(paths, q, (p) => p);
+    expect(find("ЫКС.ЬФШТюеы")).toEqual(["src/main.ts"]);
+    expect(find("src/ьфшт.ts")).toEqual(["src/main.ts"]);
+    expect(find("ьт")).toEqual(find("mn"));
+    expect(find("чтение")).toEqual(["docs/чтение.md"]);
+  });
+
+  test("ranks literal matches first, lists each path once and then applies the result limit", async () => {
+    const { fuzzyFilter } = await import("../../src/ui/fuzzy.ts");
+    const paths = ["docs/файл/file.md", "main.ts", "docs/ьфшт/main.ts", "docs/ьфшт.md"];
+    expect(fuzzyFilter(paths, "ьфшт", (p) => p)).toEqual(["docs/ьфшт.md", "docs/ьфшт/main.ts", "main.ts"]);
+    expect(fuzzyFilter(paths, "ьфшт", (p) => p, 1)).toEqual(["docs/ьфшт.md"]);
+  });
 });
 
 describe("key search", () => {

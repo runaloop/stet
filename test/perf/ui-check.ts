@@ -157,6 +157,13 @@ try {
     await sleep(800);
     check("landing opens the compare of the latest version", (await b.eval("location.hash")) === "#/compare/1..2", await b.eval("location.hash"));
 
+    await keys(" ", " ");
+    await waitFor(`document.activeElement?.matches(".picker input")`);
+    await keys(..."сфсруюле");
+    const foundFile = await waitFor(`document.querySelector(".picker input")?.value === "сфсруюле" && document.querySelector(".picker li.on .file-name")?.textContent === "Cache.kt"`);
+    check("Space Space finds Cache.kt typed on a Russian keyboard", foundFile === true, foundFile);
+    await keys(KEY.Escape);
+
     await b.eval(`location.hash = "#/compare/base..1"; true`);
     await sleep(1500);
     const shown = await lines();

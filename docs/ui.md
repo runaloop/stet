@@ -220,7 +220,9 @@ terminal.
 Vim-style, modelled on [LazyVim](https://www.lazyvim.org). `?` shows every key with a filter box; `Space s k`
 searches the keys like LazyVim's keymaps picker and runs the one you pick; `Space` is the leader and shows
 what can follow it. Counts work (`5j`), and so do non-Latin keyboard layouts (keys are matched by their
-physical position). A tour with screenshots: [guide](guide/README.md#navigation).
+physical position). The file finder also finds an English path typed on a Russian keyboard layout, in the
+terminal as on the page (`сфсрюле` finds `Cache.kt`); the paths that match as typed come first. A tour with
+screenshots: [guide](guide/README.md#navigation).
 
 When the view changes in one jump (another page or thread and back, the Guide tab and the Diff, **open in Diff** and
 `Enter` on a step, another range of versions, `]b`, `]t`, `gt`, `}` / `{` in the Guide tab, a link to lines, a click in

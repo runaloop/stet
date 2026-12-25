@@ -116,7 +116,8 @@ test("stet tui, the Changes tab: / searches, n and F3 step; V and i start a draf
 
     run.write("  ");
     await run.waitFor((s) => s.includes("Find a file") && s.includes("a file of this diff"));
-    await type(run, "limiter.ts");
+    await type(run, "дшьшеукюеы"); // limiter.ts on a Russian keyboard
+    await run.waitFor((s) => s.includes("дшьшеукюеы▏") && s.includes("limiter.ts"));
     run.write("\r");
     await run.waitFor((s) => !s.includes("Find a file") && /▾ src\/limiter\.ts/.test(s.split("\n").slice(3, 8).join("\n")));
     await quit(run);
