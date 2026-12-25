@@ -5,6 +5,9 @@
   - Show confirmed deletion with an empty selected version and a separate historical frame.
   - Preserve the first confirmed deletion across later versions; do not infer deletion from a lost anchor.
   - Keep the discussion's open/resolved state independent of code placement.
+  - Keep a sticky code-status card above the conversation, with current-code and verified removal-transition navigation.
+  - Distinguish partial changes and restored lines from whole-fragment removal; keep message targets below the sticky card.
+  - Keep the current-code view free of historical fallback; show the real current file or its absence, with current files from the same folder.
 
 - [ ] Approval and publication control ([implementation plan](docs/approval-and-publication-plan.md)).
   - [x] P0: pin existing approval behavior, including dirty/cached/pinned worktrees, nits and settled instructions.

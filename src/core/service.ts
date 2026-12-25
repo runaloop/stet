@@ -990,6 +990,16 @@ export async function threadSummaries(ctx: Ctx, review: ReviewRow, opts: Summary
     list.push(c);
     byThread.set(c.thread_id, list);
   }
+  // Sequence numbers order saves and publication reliably, even when timestamps tie or an older draft is published later.
+  const draftSaves = new Map(ctx.role === "reviewer" ? ctx.store.db
+    .query<{ id: number; seq: number }, [number]>(
+      `SELECT c.id, max(e.seq) AS seq FROM events e JOIN comments c ON c.id = e.comment_id
+       WHERE e.review_id = ? AND e.type = 'draft.changed' AND e.role = 'reviewer'
+         AND c.role = 'reviewer' AND c.published_seq IS NULL GROUP BY c.id`,
+    ).all(review.id).map((e) => [e.id, e.seq] as const) : []);
+  const versionSeq = ctx.role === "reviewer" ? ctx.store.db
+    .query<{ seq: number }, [number]>("SELECT coalesce(max(seq), 0) AS seq FROM events WHERE review_id = ? AND type = 'version.created'")
+    .get(review.id)!.seq : 0;
   const restores = restoresOf(ctx, comments.map((c) => c.id));
   const reads = new Map(
     ctx.store.db
@@ -1024,7 +1034,12 @@ export async function threadSummaries(ctx: Ctx, review: ReviewRow, opts: Summary
     const list = byThread.get(t.id) ?? [];
     const root = list[0]!;
     const published = list.filter((c) => c.published_seq !== null);
-    const last = published[published.length - 1] ?? null;
+    const last = published.reduce<CommentRow | null>((last, c) => !last || c.published_seq! > last.published_seq! ? c : last, null);
+    const ownReplies = ctx.role === "reviewer" && root.published_seq !== null
+      ? list.filter((c) => c.role === "reviewer" && c.published_seq === null && c.parent_id !== null) : [];
+    const activity = published.reduce((seq, c) => Math.max(seq, c.published_seq!), versionSeq);
+    const replyDraft = ownReplies.length ? { count: ownReplies.length,
+      state: ownReplies.some((c) => (draftSaves.get(c.id) ?? 0) <= activity) ? "outdated" as const : "ready" as const } : null;
     const seen = reads.get(t.id) ?? 0;
     const unread = published.some((c) => c.role !== ctx.role && (c.published_seq ?? 0) > seen);
     let anchor: AnchorDto;
@@ -1054,6 +1069,7 @@ export async function threadSummaries(ctx: Ctx, review: ReviewRow, opts: Summary
       commentCount: list.length,
       unread,
       needsReply: t.status === "open" && last ? (last.role === "reviewer" ? "agent" : "reviewer") : null,
+      ...(replyDraft ? { replyDraft } : {}),
       last: last ? lastDto(last, restores.get(last.id)) : null,
     });
   }
@@ -1063,7 +1079,7 @@ export async function threadSummaries(ctx: Ctx, review: ReviewRow, opts: Summary
 const titleOf = (r: RestoreDto | undefined) => (r ? restoreTitle(r) : "");
 
 function lastDto(c: CommentRow, restore: RestoreDto | undefined): NonNullable<ThreadSummary["last"]> {
-  return { role: c.role, name: c.author, at: c.created_at, intent: c.intent, preview: firstLine(c.body) || titleOf(restore), ...(restore ? { restore } : {}) };
+  return { id: c.id, role: c.role, name: c.author, at: c.created_at, intent: c.intent, preview: firstLine(c.body) || titleOf(restore), ...(restore ? { restore } : {}) };
 }
 
 export interface ThreadFilter {

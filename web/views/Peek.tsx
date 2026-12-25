@@ -11,7 +11,7 @@ import { jumpBack } from "../jumps.ts";
 import { wrap } from "../state.ts";
 import { peekView } from "../modules.tsx";
 
-function PeekBody({ p }: { p: Peek }) {
+export function PeekBody({ p }: { p: Peek }) {
   const blob = useBlob(p.sha, p.path);
   const here = useNewThread("peek");
   const hits = grepHits.value;

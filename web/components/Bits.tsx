@@ -1,6 +1,7 @@
 import MarkdownIt from "markdown-it";
 import type { ComponentChildren } from "preact";
 import type { AnchorState, Intent, ThreadSummary } from "../../src/core/types.ts";
+import { needsReviewerReply, replyDraftLabel } from "../../src/ui/replies.ts";
 import { stateTone } from "../../src/ui/timeline.ts";
 import { areaText } from "../../src/core/media.ts";
 import type { Round } from "../../src/ui/versions.ts";
@@ -32,13 +33,19 @@ export function IntentBadge({ intent }: { intent: Intent | null }) {
   return <Badge tone={tone}>{intent}</Badge>;
 }
 
+export function ReplyDraftBadge({ t }: { t: ThreadSummary }) {
+  const label = replyDraftLabel(t);
+  return label ? <Badge tone="warn" title={`${t.replyDraft!.count} saved reply draft${t.replyDraft!.count === 1 ? "" : "s"}; not sent to the agent${t.replyDraft!.state === "outdated" ? "; newer activity: review your drafts before sending" : "; submit the review to send"}`}>{label}</Badge> : null;
+}
+
 export function ThreadBadges({ t }: { t: ThreadSummary }) {
   return (
     <>
       {t.draft ? <Badge tone="warn">draft</Badge> : null}
       {t.status === "resolved" ? <Badge tone="ok">✓ resolved{t.resolveReason ? `: ${t.resolveReason}` : ""}</Badge> : null}
       <StateBadge state={t.anchor.state} />
-      {t.status === "open" && t.needsReply === "reviewer" && !t.draft ? <Badge tone="accent">your turn</Badge> : null}
+      <ReplyDraftBadge t={t} />
+      {needsReviewerReply(t) ? <Badge tone="accent">your turn</Badge> : null}
       {t.status === "open" && t.needsReply === "agent" && !t.draft ? <Badge tone="muted">agent's turn</Badge> : null}
     </>
   );

@@ -4,9 +4,9 @@ import { thread } from "../helpers/threads.ts";
 import { applyFilters, DEFAULT_FILTERS, landingTab, matchesFile } from "../../src/ui/filters.ts";
 import { compareOrder, stepFile, stepThread, stepUnread } from "../../src/ui/nav.ts";
 import { threadMarks } from "../../src/ui/marks.ts";
-import { filePatch, rangeWasReplaced, regionDiff, regionPatch } from "../../src/ui/region.ts";
+import { commentedLineChanges, filePatch, rangeWasReplaced, regionDiff, regionPatch } from "../../src/ui/region.ts";
 import { parseHash, routeHash, sameView, takeToken, type Route } from "../../src/ui/route.ts";
-import { diffPair, missingThreadCode } from "../../src/ui/timeline.ts";
+import { diffPair, missingThreadCode, replacementTransition } from "../../src/ui/timeline.ts";
 import { flatten, groupByFile } from "../../src/ui/tree.ts";
 
 const list = [
@@ -107,6 +107,29 @@ describe("timeline", () => {
       expect(missing.kind).toBe(reason === "file-deleted" || reason === "lines-deleted" ? "deleted" : "unlocated");
     }
   });
+
+  test("replacement navigation finds the removal boundary, including removal after restoration", () => {
+    const detail = { timeline: Array.from({ length: 5 }, (_, i) => step(i, `v${i + 1}`, { start: 2, end: 2 })) };
+    const old = "start\noldOption: true\nend\n";
+    const changed = "start\nnewOption: false\nend\n";
+    const pair = replacementTransition(detail, 4, [old, old, changed, changed, changed])!;
+    expect([pair.from.label, pair.to.label]).toEqual(["v2", "v3"]);
+    const restored = replacementTransition(detail, 4, [old, changed, old, changed, changed])!;
+    expect([restored.from.label, restored.to.label]).toEqual(["v3", "v4"]);
+    expect(replacementTransition(detail, 2, [old, changed, old])).toBeNull();
+    expect(replacementTransition(detail, 4, [old, old, undefined, changed, changed])).toBeNull();
+    expect(replacementTransition(detail, 4, [old, old, null, changed, changed])).toBeNull();
+  });
+
+  test("deletion navigation follows the latest loss after a recovered location", () => {
+    const detail: Pick<ThreadDetail, "timeline"> = { timeline: [step(0, "v1", { start: 1, end: 2 }), { ...step(1, "v2", null), reason: "file-deleted" as const },
+      step(2, "v3", { start: 4, end: 5 }), { ...step(3, "v4", null), reason: "lines-deleted" as const }, { ...step(4, "v5", null), reason: "text-not-found" as const }] };
+    const missing = missingThreadCode(detail, 4)!;
+    expect(missing.kind).toBe("deleted");
+    expect([missing.previous.label, missing.at.label]).toEqual(["v3", "v4"]);
+    detail.timeline[3] = { ...step(3, "v4", null), reason: "ambiguous" };
+    expect(missingThreadCode(detail, 4)!.kind).toBe("unlocated");
+  });
 });
 
 describe("region diff of one thread", () => {
@@ -114,6 +137,23 @@ describe("region diff of one thread", () => {
     Array.from({ length: n }, (_, i) => edits[i + 1] ?? `line ${i + 1}`).join("\n") + "\n";
   const before = file(200);
   const after = file(200, { 20: "line 20 edited", 150: "line 150 edited" });
+
+  test("nine restored lines and one remaining edit are partial changes to the original selection", () => {
+    const lines = Array.from({ length: 10 }, (_, i) => `option${i + 1}: ${i + 1}`);
+    const original = ["start", ...lines, "end"].join("\n");
+    const replaced = ["start", ...lines.map((_, i) => `replacement${i + 1}: true`), "end"].join("\n");
+    const restored = original.replace("option7: 7", "retryLimit: 7");
+    const range = { start: 2, end: 11 };
+    expect(commentedLineChanges(original, replaced, range, range)).toEqual({ changed: 10, total: 10, added: 10 });
+    expect(commentedLineChanges(original, restored, range, range)).toEqual({ changed: 1, total: 10, added: 1 });
+    expect(commentedLineChanges(original, original, range, range)).toEqual({ changed: 0, total: 10, added: 0 });
+    const moved = ["new header", "another header", ...restored.split("\n")].join("\n");
+    expect(commentedLineChanges(original, moved, range, { start: 4, end: 13 })).toEqual({ changed: 1, total: 10, added: 1 });
+    expect(commentedLineChanges(original, original.replaceAll("option", "  option"), range, range).changed).toBe(0);
+    const inserted = original.replace("option7: 7", "newOption: true\noption7: 7");
+    expect(commentedLineChanges(original, inserted, range, { start: 2, end: 12 })).toEqual({ changed: 0, total: 10, added: 1 });
+    expect(commentedLineChanges("start\n\nend\n", "start\nnewOption: true\nend\n", { start: 2, end: 2 }, { start: 2, end: 2 })).toEqual({ changed: 1, total: 1, added: 1 });
+  });
 
   test("replacement requires all commented lines to be removed; nearby edits and indentation are not replacement", () => {
     const before = "start\noldField = oldValue\nstillHere\nend\n";

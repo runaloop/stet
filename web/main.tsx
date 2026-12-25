@@ -1,3 +1,4 @@
+import { reviewerReplies, needsReviewerReply } from "../src/ui/replies.ts";
 import { render } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { setToken } from "./api.ts";
@@ -73,8 +74,8 @@ interface RoundStep {
 }
 
 function roundSteps(): RoundStep[] {
-  const waiting = ordered.value.filter((t) => t.status === "open" && !t.draft && t.needsReply === "reviewer");
-  const all = threads.value.filter((t) => t.status === "open" && !t.draft && t.needsReply === "reviewer");
+  const waiting = ordered.value.filter(needsReviewerReply);
+  const { pending: all, prepared } = reviewerReplies(threads.value);
   const first = waiting[0] ?? all[0];
   const since = presets().find((p) => p.id === "since");
   const codeDone = !!reviewedCursor.value && reviewedRef() === null;
@@ -82,13 +83,15 @@ function roundSteps(): RoundStep[] {
   const n = drafts.value.length;
   return [
     {
-      done: all.length === 0,
+      done: all.length === 0 && prepared.length === 0,
       title: "Answer the agent",
       body: all.length ? (
         <>
           {all.length} thread{all.length === 1 ? "" : "s"} wait for you: the agent replied. {first ? <a {...link({ name: "thread", id: first.id })}>Open #{first.id}</a> : null}, then <Kbd>n</Kbd> steps
           through the unread ones and <Kbd>j</Kbd> / <Kbd>k</Kbd> through all.
         </>
+      ) : prepared.length ? (
+        <>{prepared.length} repl{prepared.length === 1 ? "y is" : "ies are"} drafted, not sent. <a {...link({ name: "drafts" })}>Review and submit</a> to send them to the agent.</>
       ) : (
         <>No thread waits for you.</>
       ),
@@ -253,6 +256,7 @@ function Round() {
   if (!s) return null;
   const k = s.counts;
   const steps = roundSteps();
+  const replies = reviewerReplies(threads.value);
   return (
     <div class="home">
       <h2>This round · {s.review.branch}</h2>
@@ -272,7 +276,8 @@ function Round() {
       </ol>
       <div class="cards">
         <div class="card"><b>{k.open}</b> open</div>
-        <div class="card accent"><b>{k.needsReviewer}</b> your turn</div>
+        <div class="card accent"><b>{replies.pending.length}</b> your turn</div>
+        {replies.prepared.length ? <div class="card warn"><b>{replies.prepared.length}</b> reply drafted</div> : null}
         <div class="card"><b>{k.needsAgent}</b> agent's turn</div>
         <div class="card warn"><b>{k.changed}</b> changed</div>
         <div class="card bad"><b>{k.outdated}</b> outdated</div>
