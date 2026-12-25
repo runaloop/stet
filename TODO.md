@@ -1,5 +1,8 @@
 # TODO
 
+- [x] Find files with Space Space when an English path is typed on a Russian keyboard layout.
+  - The browser and terminal keep the query as typed and list literal matches first.
+
 - [x] Distinguish replaced, deleted and unlocated thread code from its historical source.
   - Label both compared versions and keep a replaced fragment's marker on the earlier side.
   - Show confirmed deletion with an empty selected version and a separate historical frame.
