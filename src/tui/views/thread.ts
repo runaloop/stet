@@ -1,3 +1,4 @@
+import { needsReviewerReply, replyDraftLabel, replyDraftReady } from "../../ui/replies.ts";
 import type { CommentDto, ThreadDetail, ThreadSummary, TimelineStepDto } from "../../core/types.ts";
 import { readingOrder } from "../../ui/msgs.ts";
 import { threadStrip } from "../../ui/strip.ts";
@@ -17,7 +18,9 @@ export function tags(t: ThreadSummary): Span[] {
   if (t.status === "resolved") out.push(s(`✓ resolved${t.resolveReason ? `: ${t.resolveReason === "wontfix" ? "won't fix" : t.resolveReason}` : ""}`, "ok"));
   if (t.anchor.state === "changed" || t.anchor.state === "moved") out.push(tag(t.anchor.state, "tchg"));
   if (t.anchor.state === "outdated") out.push(tag("outdated", "tout"));
-  if (t.status === "open" && !t.draft && t.needsReply === "reviewer") out.push(tag("your turn", "tyou"));
+  const draftLabel = replyDraftLabel(t);
+  if (draftLabel) out.push(tag(draftLabel, "tdr"));
+  if (needsReviewerReply(t)) out.push(tag("your turn", "tyou"));
   if (t.status === "open" && !t.draft && t.needsReply === "agent") out.push(tag("agent's turn", "tag"));
   return out.flatMap((b, i) => (i ? [s(" "), b] : [b]));
 }
@@ -50,10 +53,10 @@ export function stripLines(d: ThreadDetail, w: number, now = Date.now()): Line[]
   } else if (st.kind === "waiting") {
     text = `Waiting for the agent: it has your last message.${st.myDraft ? " Your newer reply is a draft: it goes out when you submit the review (S)." : ""}`;
   } else {
-    lead = "Your turn.";
+    lead = replyDraftReady(d.thread) ? "Reply drafted." : "Your turn.";
     const refs = st.refs.length ? ` It refers to ${st.refs.map((id) => `#${id}`).join(", ")}.` : "";
     const since = st.since ? ` ⚠ The commented lines are the same as at ${st.since}: the fix may be elsewhere, or not made yet.` : "";
-    text = ` ${st.wait}${refs}${since}${st.myDraft ? " Your reply is a draft: submit the review (S) to send it." : ""}`;
+    text = ` ${st.wait}${refs}${since}${st.myDraft ? d.thread.replyDraft?.state === "outdated" ? " Your saved draft predates newer activity: review it before sending." : " Your reply is a draft: submit the review (S) to send it." : ""}`;
   }
   const parts = wrap(`${lead}${text}`, w - 2);
   return parts.map((p, i) => {
