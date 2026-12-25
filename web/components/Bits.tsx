@@ -1,5 +1,7 @@
+import MarkdownIt from "markdown-it";
 import type { ComponentChildren } from "preact";
 import type { AnchorState, Intent, ThreadSummary } from "../../src/core/types.ts";
+import { needsReviewerReply, replyDraftLabel } from "../../src/ui/replies.ts";
 import { stateTone } from "../../src/ui/timeline.ts";
 import { areaText } from "../../src/core/media.ts";
 import type { Round } from "../../src/ui/versions.ts";
@@ -31,13 +33,19 @@ export function IntentBadge({ intent }: { intent: Intent | null }) {
   return <Badge tone={tone}>{intent}</Badge>;
 }
 
+export function ReplyDraftBadge({ t }: { t: ThreadSummary }) {
+  const label = replyDraftLabel(t);
+  return label ? <Badge tone="warn" title={`${t.replyDraft!.count} saved reply draft${t.replyDraft!.count === 1 ? "" : "s"}; not sent to the agent${t.replyDraft!.state === "outdated" ? "; newer activity: review your drafts before sending" : "; submit the review to send"}`}>{label}</Badge> : null;
+}
+
 export function ThreadBadges({ t }: { t: ThreadSummary }) {
   return (
     <>
       {t.draft ? <Badge tone="warn">draft</Badge> : null}
       {t.status === "resolved" ? <Badge tone="ok">✓ resolved{t.resolveReason ? `: ${t.resolveReason}` : ""}</Badge> : null}
       <StateBadge state={t.anchor.state} />
-      {t.status === "open" && t.needsReply === "reviewer" && !t.draft ? <Badge tone="accent">your turn</Badge> : null}
+      <ReplyDraftBadge t={t} />
+      {needsReviewerReply(t) ? <Badge tone="accent">your turn</Badge> : null}
       {t.status === "open" && t.needsReply === "agent" && !t.draft ? <Badge tone="muted">agent's turn</Badge> : null}
     </>
   );
@@ -96,7 +104,7 @@ export function ThreadRef({ id, children }: { id: number; children: ComponentChi
 }
 
 /** A link for a file a message names, where the page has them: a thread's messages. */
-export type FileLink = (r: FileRef) => ComponentChildren;
+export type FileLink = (r: FileRef, label?: ComponentChildren) => ComponentChildren;
 
 /** Thread refs (`#12`) and file refs as links. */
 function withRefs(text: string, fileLink: FileLink | undefined, threads = true): ComponentChildren {
@@ -118,22 +126,42 @@ function withRefs(text: string, fileLink: FileLink | undefined, threads = true):
   return out;
 }
 
+// Messages keep their plain formatting; only explicit links and inline code use Markdown syntax.
+const messageMarkdown = new MarkdownIt("zero", { html: false }).enable(["link", "backticks"]);
+const validateMessageLink = messageMarkdown.validateLink.bind(messageMarkdown);
+messageMarkdown.validateLink = (href) => !/^(?:data|file):/i.test(href) && validateMessageLink(href);
+
+function messageInline(text: string, fileLink: FileLink | undefined): ComponentChildren {
+  const tokens = messageMarkdown.parseInline(text, {})[0]?.children ?? [];
+  const out: ComponentChildren[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i]!;
+    if (t.type === "link_open") {
+      const inner = [];
+      while (tokens[i + 1] && tokens[i + 1]!.type !== "link_close") inner.push(tokens[++i]!);
+      i++;
+      const href = String(t.attrGet("href") ?? "");
+      const text = inner.map((t) => t.content).join("");
+      const label = inner.map((t) => t.type === "code_inline" ? <code>{t.content}</code> : t.content);
+      let destination = href;
+      try { destination = decodeURIComponent(href); } catch { /* Invalid escapes remain literal. */ }
+      const refs = fileRefs(destination);
+      const ref = refs.length === 1 && refs[0]!.text === destination ? refs[0]! : null;
+      const written = fileRefs(text);
+      // A repeated destination is a generated path label; a descriptive label belongs to its author.
+      const rawLabel = ref && written.length === 1 && written[0]!.text === text && written[0]!.path === ref.path && (written[0]!.start === null || (written[0]!.start === ref.start && written[0]!.end === ref.end && written[0]!.column === ref.column));
+      if (ref && fileLink) out.push(fileLink(ref, rawLabel ? undefined : label));
+      else out.push(<a href={href} title={t.attrGet("title") === null ? undefined : String(t.attrGet("title"))}>{label}</a>);
+    } else if (t.type === "code_inline") out.push(<code>{withRefs(t.content, fileLink, false)}</code>);
+    else out.push(withRefs(t.type === "softbreak" ? "\n" : t.content, fileLink));
+  }
+  return out;
+}
+
 function messageBlocks(text: string, fileLink: FileLink | undefined): ComponentChildren {
-  const parts: ComponentChildren[] = [];
-  const blocks = text.split(/```/);
-  blocks.forEach((block, i) => {
-    if (i % 2 === 1) {
-      parts.push(<pre class="body-code">{withRefs(block.replace(/^\w*\n/, ""), fileLink, false)}</pre>);
-      return;
-    }
-    const inline = block.split(/(`[^`\n]+`)/);
-    parts.push(
-      <span>
-        {inline.map((seg) => (seg.startsWith("`") && seg.endsWith("`") && seg.length > 1 ? <code>{withRefs(seg.slice(1, -1), fileLink, false)}</code> : withRefs(seg, fileLink)))}
-      </span>,
-    );
-  });
-  return parts;
+  return text.split(/```/).map((block, i) => i % 2 === 1
+    ? <pre class="body-code">{withRefs(block.replace(/^\w*\n/, ""), fileLink, false)}</pre>
+    : <span>{messageInline(block, fileLink)}</span>);
 }
 
 export function Body({ text, fileLink }: { text: string; fileLink?: FileLink }) {

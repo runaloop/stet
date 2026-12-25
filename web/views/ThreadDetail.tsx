@@ -1,6 +1,7 @@
+import { replyDraftReady } from "../../src/ui/replies.ts";
 import { parsePatchFiles, type FileDiffMetadata, type SelectedLineRange, type SelectionSide } from "@pierre/diffs";
 import { signal } from "@preact/signals";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ThreadDetail as Detail, TimelineStepDto } from "../../src/core/types.ts";
 import { api } from "../api.ts";
 import { useBlob } from "../components/useBlob.ts";
@@ -16,6 +17,7 @@ import {
   hoverThread,
   leaveCode,
   pendingLines,
+  peek,
   setCursor,
   spotted,
   spotThread,
@@ -35,12 +37,12 @@ import { Splitter, widthOf } from "../components/Splitter.tsx";
 import { Timeline } from "../components/Timeline.tsx";
 import { ThreadMini } from "../components/ThreadMini.tsx";
 import { usePlacements } from "../components/usePlacements.ts";
-import { apply, takeSpot } from "../jumps.ts";
+import { apply, openPeek, takeSpot } from "../jumps.ts";
 import { swapped, toggleSwap } from "../layout.ts";
 import { transition } from "../transition.ts";
 import { latchNew, openAtComment, openAtNews } from "../msgs.ts";
 import { stepThread, stepUnread } from "../../src/ui/nav.ts";
-import { contextPatch, filePatch, rangeWasReplaced, regionPatch } from "../../src/ui/region.ts";
+import { commentedLineChanges, contextPatch, filePatch, rangeWasReplaced, regionPatch } from "../../src/ui/region.ts";
 import { snapshot, visibleBox, type Fade } from "../lib/fade.ts";
 import { drawnLines } from "../lib/marks.ts";
 import { threadMarks, type ThreadLines } from "../../src/ui/marks.ts";
@@ -48,7 +50,7 @@ import { CHUNK, expansionOf, hydrateSubset, NOTHING, revealedPatch, textLines, w
 import { carry, type Cursor, type CursorFile, type LineRange, type NavBlock, type Seen, type Span } from "../../src/ui/cursor.ts";
 import type { Side } from "../../src/ui/search.ts";
 import { blocksInSight, linesInSight, stopElement } from "./anchor.ts";
-import { clampStep, diffPair, missingThreadCode } from "../../src/ui/timeline.ts";
+import { clampStep, diffPair, missingThreadCode, replacementTransition } from "../../src/ui/timeline.ts";
 import { threadStrip } from "../../src/ui/strip.ts";
 import {
   codeMode,
@@ -70,7 +72,7 @@ import {
   threads,
   wrap,
 } from "../state.ts";
-import { PeekView } from "./Peek.tsx";
+import { PeekBody, PeekView } from "./Peek.tsx";
 
 /** Pointing at a thread's card puts it in the spotlight. */
 const hoverProps = (id: number) => ({
@@ -520,10 +522,6 @@ function CodeBlock({ d, from, to, history }: { d: Detail; from: TimelineStepDto;
   ];
   return (
     <>
-      {replaced ? <div class="thread-code-notice replaced" role="status" data-code-state="replaced">
-        <strong>Original commented lines replaced at {to.label}.</strong>{" "}
-        {single ? <>This is their replacement. <button class="link" onClick={() => { diffBase.value = "then"; codeMode.value = "diff"; }}>Compare with the original code</button>.</> : <>The thread marker stays with the earlier code; the other side shows its replacement.</>}
-      </div> : null}
       <div class="code-label">
         <span>{label}</span>
         <span class="spacer" />
@@ -602,6 +600,95 @@ function MissingCode({ d, from, to }: { d: Detail; from: TimelineStepDto; to: Ti
   </>;
 }
 
+/** A current-version view never substitutes a historical snapshot when the thread lost its location. */
+function CurrentCode({ d, step }: { d: Detail; step: TimelineStepDto }) {
+  const path = step.path ?? missingThreadCode(d, step.index)?.previous.path ?? d.thread.path;
+  const blob = useBlob(step.sha, path);
+  const [siblings, setSiblings] = useState<string[] | null | "error">(null);
+  useEffect(() => {
+    if (!blob || blob === "loading" || blob.exists) return;
+    let live = true;
+    const folder = path.slice(0, path.lastIndexOf("/") + 1);
+    void api.files(step.sha).then(
+      (r) => { if (live) setSiblings(r.paths ? r.paths.filter((p) => p !== path && p.startsWith(folder) && !p.slice(folder.length).includes("/")).sort() : "error"); },
+      () => { if (live) setSiblings("error"); },
+    );
+    return () => { live = false; };
+  }, [step.sha, path, blob]);
+  if (blob === "loading") return <div class="note">loading current code…</div>;
+  if (!blob) return <div class="note">Could not load {path} at {step.label}.</div>;
+  return <div class="thread-current-code" data-current-code={blob.exists ? "file" : "absent"}>
+    <div class="thread-code-absent">
+      <b>{step.label} · selected version</b>
+      <p class="path">{path}</p>
+      <p>{blob.exists ? "This is the file at the selected version. The comment has no reliable location in it." : "This file does not exist in the selected version."}</p>
+    </div>
+    {blob.exists ? <PeekBody key={`${step.sha}:${path}`} p={{ sha: step.sha, path, label: step.label, line: 1 }} /> : <div class="thread-current-files">
+      <b>Current files in the same folder</b>
+      {siblings === null ? <p class="note">loading files…</p> : siblings === "error" ? <p class="note">Could not load the file list.</p> : siblings.length === 0 ? <p class="note">No files remain in this folder.</p> : <ul>{siblings.map((p) => <li key={p}><button class="link path" title={p} onClick={() => openPeek({ sha: step.sha, path: p, label: step.label, line: 1, jumped: true })}>{p.slice(p.lastIndexOf("/") + 1)}</button></li>)}</ul>}
+    </div>}
+  </div>;
+}
+
+type RemovalPair = { from: TimelineStepDto; to: TimelineStepDto };
+
+function RemovalLinks({ pair, compareWith }: { pair: RemovalPair | null; compareWith?: string }) {
+  return <div class="thread-code-links">
+    <button class="link" data-code-action="current" onClick={() => { peek.value = null; selectedStep.value = null; codeMode.value = "now"; }}>View current code</button>
+    {pair ? <button class="link" data-code-action="removal" onClick={() => { peek.value = null; selectedStep.value = pair.to.index; diffBase.value = "prev"; codeMode.value = "diff"; }}>See removal: {pair.from.label} → {pair.to.label}</button> : null}
+    {compareWith ? <button class="link" data-code-action="compare" onClick={() => { peek.value = null; diffBase.value = "then"; codeMode.value = "diff"; }}>Compare with {compareWith}</button> : null}
+  </div>;
+}
+
+/** Keep code changes beside the discussion; neither partial nor complete removal resolves a thread. */
+function CodeNotice({ d, step }: { d: Detail; step: TimelineStepDto }) {
+  const first = d.timeline[0]!;
+  const missing = missingThreadCode(d, step.index);
+  const inspect = !missing && step.index > 0;
+  const original = useBlob(inspect ? first.sha : null, first.path);
+  const current = useBlob(inspect ? step.sha : null, step.path);
+  const oldText = original && original !== "loading" ? original.contents : null;
+  const newText = current && current !== "loading" ? current.contents : null;
+  const changes = useMemo(() => inspect && oldText !== null && newText !== null && first.range && step.range
+    ? commentedLineChanges(oldText, newText, first.range, step.range) : null, [inspect, oldText, newText, first.range, step.range]);
+  const partial = !!changes && changes.changed < changes.total && (changes.changed > 0 || changes.added > 0);
+  const replaced = inspect && !partial && oldText !== null && newText !== null && !!first.range && rangeWasReplaced(oldText, newText, first.range);
+  const key = `${d.thread.id}:${d.timeline.slice(0, step.index + 1).map((s) => `${s.sha}:${s.path}`).join("|")}`;
+  const [found, setFound] = useState<{ key: string; pair: RemovalPair | null } | null>(null);
+  useEffect(() => {
+    if (!replaced) return;
+    let live = true;
+    void Promise.all(d.timeline.slice(0, step.index + 1).map((s) => s.path ? api.blob(s.sha, s.path).then((b) => b.contents, () => undefined) : undefined))
+      .then((contents) => { if (live) setFound({ key, pair: replacementTransition(d, step.index, contents) }); });
+    return () => { live = false; };
+  }, [key, replaced]);
+  const kind = missing?.kind ?? (partial ? "partial" : replaced ? "replaced" : null);
+  const notice = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = notice.current;
+    const pane = el?.parentElement;
+    if (!el || !pane) return;
+    const measure = () => pane.style.setProperty("--code-notice-height", `${el.getBoundingClientRect().height}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => { observer.disconnect(); pane.style.removeProperty("--code-notice-height"); };
+  }, [kind]);
+  if (!kind) return null;
+  const revision = step.kind === "now" ? "the current revision" : step.label;
+  const pair = missing?.kind === "deleted"
+    ? missing.at.index > 0 && missing.previous.index === missing.at.index - 1 ? { from: missing.previous, to: missing.at } : null
+    : replaced && found?.key === key ? found.pair : null;
+  const partialText = changes ? changes.changed === 0
+    ? `All ${changes.total} original lines remain; ${changes.added} new ${changes.added === 1 ? "line was" : "lines were"} added. `
+    : `${changes.changed} of ${changes.total} original lines changed or removed; ${changes.total - changes.changed} remain unchanged. ` : "";
+  return <div class={`thread-code-notice ${kind}`} role="status" data-code-state={kind} ref={notice}>
+    <strong>{kind === "partial" ? `The commented range has changed in ${revision}.` : kind === "unlocated" ? `Cannot locate the commented code in ${revision}.` : `${missing?.at.reason === "file-deleted" ? "This file" : "The commented code"} is no longer present in ${revision}.`}</strong>
+    <p>{kind === "partial" ? partialText : kind === "unlocated" ? "Deletion is not confirmed. " : replaced ? "The original commented lines were removed and replaced with different code. " : ""}{d.thread.status === "open" ? "The discussion is still open." : "The discussion is resolved."}</p>
+    <RemovalLinks pair={pair} compareWith={partial ? first.label : undefined} />
+  </div>;
+}
+
 function CodeArea({ d }: { d: Detail }) {
   const sel = clampStep(d, selectedStep.value);
   const mode = codeMode.value;
@@ -629,10 +716,6 @@ function CodeArea({ d }: { d: Detail }) {
   const focused = codeFocus.value;
   return (
     <div class={`code-area${focused ? " code-focus" : ""}`} ref={area}>
-      {missing && !d.thread.region ? <div class={`thread-code-notice ${missing.kind}`} role="status" data-code-state={missing.kind}>
-        <strong>{missing.kind === "deleted" ? `${missing.at.reason === "file-deleted" ? "File" : "Commented lines"} deleted at ${missing.at.label}.` : `Cannot locate the commented code at ${step.label}.`}</strong>{" "}
-        {missing.kind === "unlocated" ? "Deletion is not confirmed. " : ""}{d.thread.status === "open" ? "The discussion is still open." : "The discussion is resolved."}
-      </div> : null}
       <div class="code-tabs">
         <div class="seg">
           {(["diff", "then", "now"] as const).map((m) => (
@@ -667,7 +750,8 @@ function CodeArea({ d }: { d: Detail }) {
           </>
         )}
       </div>
-      {d.thread.region ? <ThreadArea key={`${from.index}-${to.index}`} d={d} from={from} to={to} /> : !to.range || !to.path
+      {d.thread.region ? <ThreadArea key={`${from.index}-${to.index}`} d={d} from={from} to={to} /> : mode === "now" && missing
+        ? <CurrentCode key={`${step.index}:${step.sha}`} d={d} step={step} /> : !to.range || !to.path
         ? <MissingCode key={`${from.index}-${to.index}`} d={d} from={from} to={to} />
         : missing ? <section class={`historical-code ${missing.kind}`} aria-label={`Historical code at ${to.label}`}>
           <h4>History · {to.label}</h4>
@@ -740,8 +824,8 @@ function StateStrip({ d }: { d: Detail }) {
     );
   }
   return (
-    <div class={`state-strip turn intent-${st.intent ?? "none"}`}>
-      <b>Your turn.</b> {st.wait}
+    <div class={`state-strip ${replyDraftReady(d.thread) ? "draft" : "turn"} intent-${st.intent ?? "none"}`}>
+      <b>{replyDraftReady(d.thread) ? "Reply drafted." : "Your turn."}</b> {st.wait}
       {st.refs.length ? (
         <>
           {" "}It refers to{" "}
@@ -754,7 +838,7 @@ function StateStrip({ d }: { d: Detail }) {
         </>
       ) : null}
       {st.since ? <span class="warn-text"> ⚠ The commented lines are the same as at {st.since}: the fix may be elsewhere, or not made yet.</span> : null}
-      {st.myDraft ? <> Your reply is a draft: submit the review (<Kbd>S</Kbd>) to send it.</> : null}
+      {st.myDraft ? d.thread.replyDraft?.state === "outdated" ? <> Your saved draft predates newer activity: review it before sending.</> : <> Your reply is a draft: submit the review (<Kbd>S</Kbd>) to send it.</> : null}
     </div>
   );
 }
@@ -898,6 +982,7 @@ export function ThreadDetailView({ id }: { id: number }) {
         swap={{ title: `conversation to the ${left ? "right" : "left"} of the code · Space u l`, run: () => toggleSwap("thread") }}
       />
       <div class="thread-msgs" ref={msgs}>
+        {!t.region ? <CodeNotice key={`${t.id}:${d.timeline[sel]!.index}:${d.timeline[sel]!.sha}:${d.timeline[sel]!.path}`} d={d} step={d.timeline[sel]!} /> : null}
         {t.region ? null : <ThreadPlace d={d} />}
         <Conversation detail={d} />
         <ResolveWithMessageBox d={d} />

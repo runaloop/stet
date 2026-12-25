@@ -50,6 +50,14 @@ code. Drag the borders to resize columns; `Space u L` restores their default ord
 Select lines and add a comment with **Save draft** (or `Ctrl+Enter`). It is saved on disk, but the agent
 cannot see it until you submit the review. **Send now** sends that one comment immediately instead.
 
+A saved reply to an existing thread shows **reply drafted** in the thread list, header and round
+summary. It is still private: the agent gets it only after you send it or submit the review.
+**draft needs review** keeps **your turn** visible when a newer message or version arrived after a
+reply was saved. With multiple replies, review or discard every older draft to clear that warning.
+Unsaved text and drafts of new threads do not count as prepared replies.
+
+![A saved private reply is marked in the thread list before the review is submitted](reply-drafted.png)
+
 When the agent only needs your go-ahead, open **Resolve with message** beside **Resolve** (or
 `Space r x`), write the instruction and save it. The thread stays open while the message is a draft.
 
@@ -349,7 +357,10 @@ unfolds and highlights the message and scrolls to it. The timestamp is a link to
 
 ![The message cursor and a folded message](conversation-2.png)
 
-Click a file reference such as `src/Clock.ts:1` in a message. This opens a preview over the thread’s code, at the snapshot of that message, while the discussion stays
+A file named in a message, such as `src/Clock.ts:1`, appears as a compact **Clock.ts:1** link once
+Stet finds it in the review. Hover or focus the link for the full path and message snapshot.
+Markdown links with a repeated path label are shortened too; descriptive labels keep their wording.
+It opens a preview over the thread’s code, at the snapshot of that message, while the discussion stays
 visible. **Copy link** in the message header and its timestamp point to that particular reply.
 
 ![Locate a file reference and a message’s own permalink in the conversation](message-links-1.png)
@@ -365,11 +376,16 @@ opens the file finder. A message permalink unfolds and highlights its target rep
 
 The versions above the code identify the earlier source and the selected version. A thread on replaced
 lines stays marked on the old side, so its replacement does not appear to be the originally commented code.
+The sticky card above the discussion explicitly says the commented code is absent from the selected revision.
+**View current code** opens the latest source; **See removal** opens the two versions where it disappeared.
+The removal link appears only when that transition can be verified.
 
 ![A replacement keeps the thread on the earlier side and names both versions](thread-history-replaced.png)
 
 Deleted code remains available in a separate **History** frame with its version and old line numbers.
 The selected version explicitly has no such code. Deleting a file or lines does not resolve its discussion.
+**View current code** shows the actual selected file, or an empty state when that file no longer exists.
+The empty state lists other current files in the same folder. Historical code remains in **Diff** and **Then**.
 
 ![Confirmed deletion has an empty selected version and an explicitly historical fragment](thread-history-deleted.png)
 
@@ -377,6 +393,17 @@ When Stet cannot locate an anchor reliably, it says that deletion is not confirm
 source stays available without a deletion claim.
 
 ![A lost anchor is distinct from confirmed deletion](thread-history-unlocated.png)
+
+Partial changes have their own message. If nine of ten original lines are restored, the card reports
+one changed line and nine unchanged lines, and keeps the discussion open. It stays visible as replies scroll.
+
+![A partial restoration keeps nine original lines and one edit](thread-history-partial.png)
+
+When a code warning stays above the conversation, the sticky message count and unread controls sit
+immediately below it. The usual space and thread card remain when you scroll back to the start;
+wrapped warnings and swapped columns keep the same behavior.
+
+![The sticky code warning and message controls meet while the conversation scrolls](thread-history-sticky.png)
 
 ## Files are ordered by kind
 

@@ -56,7 +56,7 @@ export function threadStrip(d: ThreadDetail): Strip | null {
     return { kind: "resolved", reason: resolveReasonText(t.resolveReason), by: t.resolvedBy ? (t.resolvedBy === "reviewer" ? "you" : t.resolvedBy) : null, at: t.resolvedAt };
   }
   const published = d.comments.filter((c) => !c.draft);
-  const last = published[published.length - 1];
+  const last = published.find((c) => c.id === t.last?.id) ?? published[published.length - 1];
   if (!last) return null;
   if (last.role === "reviewer") return { kind: "waiting", myDraft };
   return {

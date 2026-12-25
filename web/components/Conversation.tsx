@@ -1,5 +1,5 @@
 import type { ComponentChild } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { CommentDto, ThreadDetail, ThreadEventDto } from "../../src/core/types.ts";
 import { api } from "../api.ts";
 import { guard, link, reloadAll, reviewId, route, selectedStep } from "../state.ts";
@@ -105,7 +105,7 @@ function CommentNode({ c, childrenOf, detail, depth, newId }: { c: CommentDto; c
               }}
             />
           ) : (
-            <Body text={c.body} fileLink={(r) => <FileRefLink r={r} from={{ thread: detail.thread.id, agent: c.role === "agent", snapshot: c.snapshot, version: c.version }} />} />
+            <Body text={c.body} fileLink={(r, label) => <FileRefLink r={r} label={label} from={{ thread: detail.thread.id, agent: c.role === "agent", snapshot: c.snapshot, version: c.version }} />} />
           )}
           {c.restore ? <RestoreBlock r={c.restore} /> : null}
           {folded ? <button class="unfold" title="za" onClick={fold}>▾ show the whole message</button> : null}
@@ -144,6 +144,18 @@ function EventLine({ e }: { e: ThreadEventDto }) {
 }
 
 export function Conversation({ detail }: { detail: ThreadDetail }) {
+  const heading = useRef<HTMLDivElement>(null);
+  const hasHeading = detail.comments.length > 1;
+  useLayoutEffect(() => {
+    const el = heading.current;
+    const pane = el?.parentElement;
+    if (!el || !pane) return;
+    const measure = () => pane.style.setProperty("--msgs-head-height", `${el.getBoundingClientRect().height}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => { observer.disconnect(); pane.style.removeProperty("--msgs-head-height"); };
+  }, [hasHeading]);
   const childrenOf = new Map<number | null, CommentDto[]>();
   for (const c of detail.comments) {
     const list = childrenOf.get(c.parentId) ?? [];
@@ -161,7 +173,7 @@ export function Conversation({ detail }: { detail: ThreadDetail }) {
   return (
     <>
       {n > 1 ? (
-        <div class="msgs-head">
+        <div class="msgs-head" ref={heading}>
           <span>{n} messages</span>
           {fresh ? (
             <button class="link" title="go to the first new message" onClick={jumpToNew}>

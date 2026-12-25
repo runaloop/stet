@@ -66,9 +66,13 @@ function ownScroll(): HTMLElement | null {
 function viewport(): { top: number; bottom: number } {
   const col = ownScroll();
   const head = document.querySelector<HTMLElement>(".msgs-head")?.offsetHeight ?? 0;
-  if (!col) return { top: 0, bottom: window.innerHeight };
+  if (!col) {
+    const notice = column()?.querySelector(".thread-code-notice")?.getBoundingClientRect();
+    return { top: notice && notice.top <= 0 ? Math.max(0, notice.bottom) + head : 0, bottom: window.innerHeight };
+  }
+  const notice = parseFloat(col.style.getPropertyValue("--code-notice-height")) || 0;
   const r = col.getBoundingClientRect();
-  return { top: r.top + head, bottom: r.bottom };
+  return { top: r.top + head + notice, bottom: r.bottom };
 }
 
 function reveal(el: HTMLElement): void {
