@@ -357,7 +357,10 @@ unfolds and highlights the message and scrolls to it. The timestamp is a link to
 
 ![The message cursor and a folded message](conversation-2.png)
 
-Click a file reference such as `src/Clock.ts:1` in a message. This opens a preview over the thread’s code, at the snapshot of that message, while the discussion stays
+A file named in a message, such as `src/Clock.ts:1`, appears as a compact **Clock.ts:1** link once
+Stet finds it in the review. Hover or focus the link for the full path and message snapshot.
+Markdown links with a repeated path label are shortened too; descriptive labels keep their wording.
+It opens a preview over the thread’s code, at the snapshot of that message, while the discussion stays
 visible. **Copy link** in the message header and its timestamp point to that particular reply.
 
 ![Locate a file reference and a message’s own permalink in the conversation](message-links-1.png)
