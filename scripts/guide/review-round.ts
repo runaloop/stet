@@ -27,6 +27,13 @@ export async function reviewRoundGuide() {
       await p.waitFor(`document.querySelector('.state-strip')?.textContent.includes('resolves this thread when you submit')`);
       assert.equal(demo.stet("thread", "show", String(id)).comments.some((c: any) => c.body.startsWith("Yes, keep")), false, "agent cannot see the draft");
       assert.equal(demo.stet("thread", "show", String(id)).thread.status, "open");
+      await p.waitFor(`document.querySelector('.thread-row .row-top')?.textContent.includes('reply drafted')`);
+      await p.waitFor(`document.querySelector('.draft-bar') && !document.querySelector('.view-fade')`);
+      await p.sleep(350);
+      const replyMark = await p.need(".thread-row .badge-warn", "reply drafted");
+      await p.shot("reply-drafted.png", [
+        { html: "Your reply is saved, not sent. <b>reply drafted</b> marks prepared work in the thread list; submit the review to send it", at: { x: 470, y: 550 }, ring: replyMark, to: { x: replyMark.x + replyMark.w + 8, y: replyMark.y + replyMark.h / 2 }, w: 430 },
+      ]);
       await p.go("#/drafts");
       await p.waitFor(`document.querySelector('.draft .resolves')`);
       const draft = await p.need(".draft");

@@ -131,7 +131,9 @@ export interface ThreadSummary {
   commentCount: number;
   unread: boolean;
   needsReply: Role | null;
-  last: { role: Role; name: string; at: string; intent: Intent | null; preview: string; restore?: RestoreDto } | null;
+  /** Reviewer-only saved replies; a later published message or version makes a draft outdated. */
+  replyDraft?: { count: number; state: "ready" | "outdated" };
+  last: { id?: number; role: Role; name: string; at: string; intent: Intent | null; preview: string; restore?: RestoreDto } | null;
 }
 
 /** Put back exactly `text`, lines `range` of `path` in `version` (or in the base), in place of the thread's lines. */
