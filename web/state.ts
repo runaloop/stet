@@ -295,10 +295,9 @@ export function startLive(): void {
     },
     store: (kinds) => void reloadStore(kinds),
     change(_seq, events) {
-      const created = events.find((e) => e.type === "version.created" && e.role === "agent");
-      if (created) {
-        const n = (status.value?.versions ?? 0) + 1;
-        banner.value = { text: `The agent handed over v${n}. Click here (or Space r v) to see what changed since you last looked.`, version: n };
+      const created = events.findLast((e) => e.type === "version.created" && e.role === "agent");
+      if (created?.version != null) {
+        banner.value = { text: `The agent handed over v${created.version}. Click here (or Space r v) to see what changed since you last looked.`, version: created.version };
       }
       reload();
     },

@@ -153,7 +153,8 @@ export const api = {
 export interface Live {
   /** The server's build, each time the stream opens. */
   hello(build: string): void;
-  change(seq: number, events: { type: string; role: string; thread_id: number | null }[]): void;
+  /** `version` is the version a `version.created` event made, and null for every other event. */
+  change(seq: number, events: { type: string; role: string; thread_id: number | null; version: number | null }[]): void;
   /** Read marks, viewed files, the last pass or settings changed, by this page or any other writer. */
   store(kinds: ChangeKind[]): void;
   /** "now" as the worktree is, against the one the server pinned. */

@@ -9,6 +9,8 @@ export interface StreamEvent {
   type: EventType;
   role: Role;
   thread_id: number | null;
+  /** The version a `version.created` event made; null for every other event. */
+  version: number | null;
 }
 
 /** What the server's event stream tells a client; the same signals the page gets. */

@@ -43,8 +43,8 @@ function followEvents(state: ServerState, reviewId: number | null, since: number
   let unwatch = reviewId !== null ? state.watcher?.subscribe(reviewId, (event, data) => send(event, data)) : undefined;
   const timer = setInterval(() => {
     const rows = state.ctx.store.db
-      .query<{ seq: number; type: string; role: string; thread_id: number | null }, [number, number, number]>(
-        "SELECT seq, type, role, thread_id FROM events WHERE seq > ? AND (? = 0 OR review_id = ?) ORDER BY seq LIMIT 200",
+      .query<{ seq: number; type: string; role: string; thread_id: number | null; version: number | null }, [number, number, number]>(
+        "SELECT e.seq, e.type, e.role, e.thread_id, v.number AS version FROM events e LEFT JOIN versions v ON v.id = e.version_id WHERE e.seq > ? AND (? = 0 OR e.review_id = ?) ORDER BY e.seq LIMIT 200",
       )
       .all(last, reviewId ?? 0, reviewId ?? 0);
     if (rows.length > 0) {
