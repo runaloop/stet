@@ -105,7 +105,7 @@ function CommentNode({ c, childrenOf, detail, depth, newId }: { c: CommentDto; c
               }}
             />
           ) : (
-            <Body text={c.body} fileLink={(r) => <FileRefLink r={r} from={{ thread: detail.thread.id, agent: c.role === "agent", snapshot: c.snapshot, version: c.version }} />} />
+            <Body text={c.body} fileLink={(r, label) => <FileRefLink r={r} label={label} from={{ thread: detail.thread.id, agent: c.role === "agent", snapshot: c.snapshot, version: c.version }} />} />
           )}
           {c.restore ? <RestoreBlock r={c.restore} /> : null}
           {folded ? <button class="unfold" title="za" onClick={fold}>▾ show the whole message</button> : null}

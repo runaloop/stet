@@ -18,7 +18,7 @@ export async function messageLinksGuide() {
       const link = await p.need(".thread-msgs .body a", "Clock.ts:1");
       const msg = await p.need(".thread-msgs .comment.role-agent .comment-head");
       await p.shot("message-links-1.png", [
-        { html: "① Click the file reference to open the lines as they were when the message was written", at: { x: 470, y: 550 }, ring: link, to: { x: link.x - 8, y: link.y + link.h / 2 }, w: 420 },
+        { html: "① A compact filename:line link opens beside the conversation, at the code of that message. Focus or hover for the full path", at: { x: 470, y: 550 }, ring: link, to: { x: link.x - 8, y: link.y + link.h / 2 }, w: 420 },
         { html: "<b>Copy link</b> and the timestamp point to this particular message, unfolded and highlighted", at: { x: 470, y: 720 }, ring: msg, to: { x: msg.x - 8, y: msg.y + msg.h / 2 }, w: 420 },
       ]);
       await p.click(link);

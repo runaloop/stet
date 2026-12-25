@@ -1168,9 +1168,9 @@ describe("file references in messages", () => {
   const show = async (text: string) => {
     const host = document.createElement("div");
     document.body.appendChild(host);
-    render(<Body text={text} fileLink={(r) => <FileRefLink r={r} from={from} />} />, host);
+    render(<Body text={text} fileLink={(r, label) => <FileRefLink r={r} label={label} from={from} />} />, host);
     await tick(60);
-    render(<Body text={text} fileLink={(r) => <FileRefLink r={r} from={from} />} />, host);
+    render(<Body text={text} fileLink={(r, label) => <FileRefLink r={r} label={label} from={from} />} />, host);
     await tick(60);
     return host;
   };
@@ -1192,6 +1192,43 @@ describe("file references in messages", () => {
     await tick();
     expect(peek.value).toBeNull();
     expect(history.state?.stetPeek).toBeUndefined();
+    render(null, host);
+  });
+
+  test("long raw paths and repeated Markdown path labels become one filename link with unchanged targets", async () => {
+    serve({ snap: ["src/app/Foo.kt"], v2: ["src/app/Foo.kt"] });
+    const host = await show("See src/app/Foo.kt:14-15:3, [src/app/Foo.kt:14-15](src/app/Foo.kt:14-15), and [`src/app/Foo.kt`](src/app/Foo.kt#L14-L15).");
+    const links = [...host.querySelectorAll<HTMLAnchorElement>(".fref > a")];
+    expect(links.map((a) => a.textContent)).toEqual(["Foo.kt:14-15:3", "Foo.kt:14-15", "Foo.kt:14-15"]);
+    expect(links.map((a) => parseHash(a.getAttribute("href")!))).toEqual(Array(3).fill({ name: "compare", from: "base", to: "2", file: "src/app/Foo.kt", line: 14, end: 15 }));
+    expect(links[0]!.getAttribute("aria-description")).toContain("src/app/Foo.kt · lines 14–15, column 3");
+    expect(links[0]!.getAttribute("aria-description")).toContain("snapshot snap");
+    expect(host.querySelectorAll(".fref .tref-card[aria-hidden=true]")).toHaveLength(3);
+    expect(host.textContent).not.toContain("](");
+    links[1]!.click();
+    await tick(60);
+    expect(peek.value).toMatchObject({ path: "src/app/Foo.kt", sha: "snap", line: 14, end: 15 });
+    key("Escape");
+    await tick();
+    render(null, host);
+  });
+
+  test("deliberate Markdown labels stay intact, including code and labels that name another file", async () => {
+    serve({ snap: ["src/app/Foo.kt"], v2: ["src/app/Foo.kt"] });
+    const host = await show("See [mapping assertion](src/app/Foo.kt#L14-L15), [`the assertion`](src/app/Foo.kt%3A14), and [Other.kt:3](src/app/Foo.kt:14).");
+    const links = [...host.querySelectorAll<HTMLAnchorElement>(".fref > a")];
+    expect(links.map((a) => a.textContent)).toEqual(["mapping assertion", "the assertion", "Other.kt:3"]);
+    expect(links[1]!.querySelector("code")?.textContent).toBe("the assertion");
+    expect(parseHash(links[2]!.getAttribute("href")!)).toMatchObject({ file: "src/app/Foo.kt", line: 14 });
+    render(null, host);
+  });
+
+  test("external Markdown links keep their destinations and unsafe URLs never become anchors", async () => {
+    const host = await show("[docs](https://example.com/src/app/Foo.kt#L14) [email](mailto:review@example.com) [bad](javascript:alert(1)) [data](data:image/png;base64,abcd) [local](file:///etc/passwd)");
+    const links = [...host.querySelectorAll<HTMLAnchorElement>("a")];
+    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["docs", "https://example.com/src/app/Foo.kt#L14"], ["email", "mailto:review@example.com"]]);
+    expect(host.querySelectorAll(".fref")).toHaveLength(0);
+    expect(host.textContent).toContain("javascript:alert(1)");
     render(null, host);
   });
 
@@ -1245,7 +1282,7 @@ describe("file references in messages", () => {
     const host = document.createElement("div");
     document.body.appendChild(host);
     const later = { ...from, version: null };
-    const draw = () => render(<Body text="moved out of Legacy.kt:2 and Gone.kt:5" fileLink={(r) => <FileRefLink r={r} from={later} />} />, host);
+    const draw = () => render(<Body text="moved out of Legacy.kt:2 and Gone.kt:5" fileLink={(r, label) => <FileRefLink r={r} label={label} from={later} />} />, host);
     draw();
     expect(host.querySelector(".fref a")!.getAttribute("href")).toBe("#/compare/base..2?file=src%2Fold%2FLegacy.kt&line=2&side=old");
     await tick(60);
@@ -1280,7 +1317,7 @@ describe("file references in messages", () => {
     const host = document.createElement("div");
     document.body.appendChild(host);
     const message = { ...from, snapshot: "before-deletion" };
-    const draw = () => render(<Body text="see Legacy.kt:2-3" fileLink={(r) => <FileRefLink r={r} from={message} />} />, host);
+    const draw = () => render(<Body text="see Legacy.kt:2-3" fileLink={(r, label) => <FileRefLink r={r} label={label} from={message} />} />, host);
     const start = calls.length;
     draw();
     draw();
@@ -1309,7 +1346,7 @@ describe("file references in messages", () => {
     const host = document.createElement("div");
     document.body.appendChild(host);
     const message = { ...from, snapshot: "retry-message" };
-    const draw = () => render(<Body text="see Legacy.kt:2" fileLink={(r) => <FileRefLink r={r} from={message} />} />, host);
+    const draw = () => render(<Body text="see Legacy.kt:2" fileLink={(r, label) => <FileRefLink r={r} label={label} from={message} />} />, host);
     const start = calls.length;
     const requests = () => calls.slice(start).filter((c) => c.includes("/api/blob") && c.includes("sha=retry-message"));
     draw();
