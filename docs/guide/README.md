@@ -373,11 +373,16 @@ opens the file finder. A message permalink unfolds and highlights its target rep
 
 The versions above the code identify the earlier source and the selected version. A thread on replaced
 lines stays marked on the old side, so its replacement does not appear to be the originally commented code.
+The sticky card above the discussion explicitly says the commented code is absent from the selected revision.
+**View current code** opens the latest source; **See removal** opens the two versions where it disappeared.
+The removal link appears only when that transition can be verified.
 
 ![A replacement keeps the thread on the earlier side and names both versions](thread-history-replaced.png)
 
 Deleted code remains available in a separate **History** frame with its version and old line numbers.
 The selected version explicitly has no such code. Deleting a file or lines does not resolve its discussion.
+**View current code** shows the actual selected file, or an empty state when that file no longer exists.
+The empty state lists other current files in the same folder. Historical code remains in **Diff** and **Then**.
 
 ![Confirmed deletion has an empty selected version and an explicitly historical fragment](thread-history-deleted.png)
 
@@ -385,6 +390,17 @@ When Stet cannot locate an anchor reliably, it says that deletion is not confirm
 source stays available without a deletion claim.
 
 ![A lost anchor is distinct from confirmed deletion](thread-history-unlocated.png)
+
+Partial changes have their own message. If nine of ten original lines are restored, the card reports
+one changed line and nine unchanged lines, and keeps the discussion open. It stays visible as replies scroll.
+
+![A partial restoration keeps nine original lines and one edit](thread-history-partial.png)
+
+When a code warning stays above the conversation, the sticky message count and unread controls sit
+immediately below it. The usual space and thread card remain when you scroll back to the start;
+wrapped warnings and swapped columns keep the same behavior.
+
+![The sticky code warning and message controls meet while the conversation scrolls](thread-history-sticky.png)
 
 ## Files are ordered by kind
 

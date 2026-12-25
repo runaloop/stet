@@ -328,14 +328,22 @@ previously showed Files or Search.
 ## Thread page
 
 The thread's code labels both sides with their version: the original commented code and the selected
-version. When all originally commented lines were replaced, a notice says so and the thread marker
-stays on the earlier side of the diff. A single-version view of the replacement does not acquire the
-original marker; it offers a comparison with the original source.
+version. When all originally commented lines were replaced, a sticky card above the conversation explicitly says
+the commented code is no longer present in the selected revision. **View current code** opens the
+latest code; **See removal: v2 → v3** opens the last surviving version against the first replacement,
+when that boundary can be verified. The notice persists in every code view. The thread marker stays
+on the earlier side of the diff; a single-version replacement does not acquire the original marker.
+When only some original lines changed, the card reports the affected count: one changed line out of
+ten does not mean the whole fragment is gone. Restored lines are counted against the original version.
+The card follows the replies as they scroll; message links and keyboard navigation leave room below it.
 
-When the file or commented lines were deleted, a prominent notice names the deletion version. The
+When the file or commented lines were deleted, the same notice links to the deletion transition. The
 selected version has an empty state, and earlier code sits in a separate **History** frame with its
-own version and line numbers. Deleted lines have a red mark and minus sign. **At step** uses the last
-known source; **Then** shows the original source while retaining the deletion notice.
+own version and line numbers. Deleted lines have a red mark and minus sign. **At step** shows only
+the selected snapshot: the actual file when its thread location is lost, or an explicit empty state
+when the file is absent. The empty state lists current files in the same folder, which open at that
+same snapshot. It never substitutes historical source. **Then** shows the original source while
+retaining the deletion notice; **Diff** keeps the earlier source available for comparison.
 
 A lost, ambiguous or rewritten anchor says **Cannot locate** and **Deletion is not confirmed** instead.
 Its historical source is not marked as a confirmed deletion. None of these code states resolves the
