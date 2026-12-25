@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "packageManager": "bun@1.4.2",
+  "packageManager": "bun@1.4.5",
   "bin": {
     "stet": "src/cli.ts"
   },
@@ -33,7 +33,7 @@
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "21.0.4",
-    "@types/bun": "1.4.2",
+    "@types/bun": "1.4.5",
     "@xterm/headless": "6.0.0",
     "typescript": "7.0.2"
   },
@@ -48,7 +48,7 @@
     "@opentui/core-win32-x64": "0.5.16"
   },
   "engines": {
-    "bun": ">=1.4.2"
+    "bun": ">=1.4.3"
   },
   "description": "Local code review between you and your coding agent, in rounds: threads that follow the code across versions",
   "license": "MIT",

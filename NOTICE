@@ -168,7 +168,7 @@ Bun runtime
 
 Bun (https://bun.com) is MIT-licensed. It statically links JavaScriptCore and WebCore from WebKit,
 which are licensed under the LGPL 2. The patched WebKit that Bun uses is at
-https://github.com/oven-sh/webkit, and https://github.com/oven-sh/bun/blob/bun-v1.4.2/LICENSE.md
+https://github.com/oven-sh/webkit, and https://github.com/oven-sh/bun/blob/bun-v1.4.5/LICENSE.md
 describes how to rebuild Bun with changes to it. A rebuilt Bun can produce stet from its sources with
 `bun build --compile --compile-executable-path=<that bun> ...`.
 
@@ -204,7 +204,8 @@ LLVM libc++abi (a fallback)   Apache 2.0 with LLVM exception
 
 It also embeds MIT-licensed Node.js polyfill packages (acorn, buffer, events, util and others), listed
 in the same LICENSE.md. Bun's JavaScript transpiler, CSS lexer and module resolver are a port of
-esbuild (MIT, Copyright (c) 2020 Evan Wallace).
+esbuild (MIT, Copyright (c) 2020 Evan Wallace). Its type checker, linter and formatter are ports of
+typescript-go, ESLint, Prettier and more; the same LICENSE.md lists them with their licenses.
 
 
 License texts

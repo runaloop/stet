@@ -41,7 +41,7 @@ for old lines, vim-style keys. The
 
 ## Install
 
-Requirements: git 2.36+, and [Bun](https://bun.com) 1.4.2+ to build. The tests run on Linux and macOS in CI;
+Requirements: git 2.36+, and [Bun](https://bun.com) 1.4.3+ to build. The tests run on Linux and macOS in CI;
 Windows should work but has not been tested.
 
 From a clone of this repository:

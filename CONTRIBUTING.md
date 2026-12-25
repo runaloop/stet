@@ -6,7 +6,7 @@ build, is in [docs/delivery.md](docs/delivery.md); [AGENTS.md](AGENTS.md) is whe
 
 ## Setup
 
-You need git 2.36+ and [Bun](https://bun.com) 1.4.2+.
+You need git 2.36+ and [Bun](https://bun.com) 1.4.3+.
 
 ```bash
 bun install
