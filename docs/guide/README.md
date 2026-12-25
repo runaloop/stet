@@ -50,6 +50,14 @@ code. Drag the borders to resize columns; `Space u L` restores their default ord
 Select lines and add a comment with **Save draft** (or `Ctrl+Enter`). It is saved on disk, but the agent
 cannot see it until you submit the review. **Send now** sends that one comment immediately instead.
 
+A saved reply to an existing thread shows **reply drafted** in the thread list, header and round
+summary. It is still private: the agent gets it only after you send it or submit the review.
+**draft needs review** keeps **your turn** visible when a newer message or version arrived after a
+reply was saved. With multiple replies, review or discard every older draft to clear that warning.
+Unsaved text and drafts of new threads do not count as prepared replies.
+
+![A saved private reply is marked in the thread list before the review is submitted](reply-drafted.png)
+
 When the agent only needs your go-ahead, open **Resolve with message** beside **Resolve** (or
 `Space r x`), write the instruction and save it. The thread stays open while the message is a draft.
 

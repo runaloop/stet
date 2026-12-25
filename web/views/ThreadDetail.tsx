@@ -1,3 +1,4 @@
+import { replyDraftReady } from "../../src/ui/replies.ts";
 import { parsePatchFiles, type FileDiffMetadata, type SelectedLineRange, type SelectionSide } from "@pierre/diffs";
 import { signal } from "@preact/signals";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -740,8 +741,8 @@ function StateStrip({ d }: { d: Detail }) {
     );
   }
   return (
-    <div class={`state-strip turn intent-${st.intent ?? "none"}`}>
-      <b>Your turn.</b> {st.wait}
+    <div class={`state-strip ${replyDraftReady(d.thread) ? "draft" : "turn"} intent-${st.intent ?? "none"}`}>
+      <b>{replyDraftReady(d.thread) ? "Reply drafted." : "Your turn."}</b> {st.wait}
       {st.refs.length ? (
         <>
           {" "}It refers to{" "}
@@ -754,7 +755,7 @@ function StateStrip({ d }: { d: Detail }) {
         </>
       ) : null}
       {st.since ? <span class="warn-text"> ⚠ The commented lines are the same as at {st.since}: the fix may be elsewhere, or not made yet.</span> : null}
-      {st.myDraft ? <> Your reply is a draft: submit the review (<Kbd>S</Kbd>) to send it.</> : null}
+      {st.myDraft ? d.thread.replyDraft?.state === "outdated" ? <> Your saved draft predates newer activity: review it before sending.</> : <> Your reply is a draft: submit the review (<Kbd>S</Kbd>) to send it.</> : null}
     </div>
   );
 }

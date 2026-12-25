@@ -1,7 +1,7 @@
 import type { AnchorState, ThreadSummary } from "../../src/core/types.ts";
 import { hoverThread, spotted } from "../compare.ts";
 import { compareFocus, link, navigate, threads } from "../state.ts";
-import { Badge, StateBadge } from "./Bits.tsx";
+import { Badge, ReplyDraftBadge, StateBadge } from "./Bits.tsx";
 
 const fileOf = (t: ThreadSummary | undefined) => t && (t.anchor.path ?? t.path);
 
@@ -24,6 +24,7 @@ export function ThreadMini({ id, state }: { id: number; state: string }) {
     >
       <b>#{t.id}</b> {t.status === "resolved" ? <Badge tone="ok">✓ resolved</Badge> : null}
       <StateBadge state={state as AnchorState} /> {t.draft ? <Badge tone="warn">draft</Badge> : null}
+      <ReplyDraftBadge t={t} />
       <span class="mini-title">{t.title}</span>
       <span class="mini-count">{t.commentCount} 💬</span>
     </a>
