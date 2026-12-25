@@ -88,6 +88,24 @@ test("a store change fetches only its part of the page", async () => {
   expect(calls.sort()).toEqual(["GET /api/cursors", "GET /api/threads"]);
 });
 
+test("the banner names the version the event made, even when the page already counts it, and the last of a batch", async () => {
+  const had = state.status.value;
+  const banner = state.banner.value;
+  try {
+    state.status.value = { versions: 3 } as unknown as typeof had;
+    const es = FakeWebSocket.last!;
+    const made = (seq: number, version: number) => ({ seq, type: "version.created", role: "agent", thread_id: null, version });
+    es.emit("change", { seq: 9, events: [made(9, 3)] });
+    expect(state.banner.value).toEqual({ text: "The agent handed over v3. Click here (or Space r v) to see what changed since you last looked.", version: 3 });
+    es.emit("change", { seq: 11, events: [made(10, 4), made(11, 5)] });
+    expect(state.banner.value?.version).toBe(5);
+    await tick(200);
+  } finally {
+    state.status.value = had;
+    state.banner.value = banner;
+  }
+});
+
 test("a hello from a server of another build reloads the page, once for that build", () => {
   const reload = spyOn(location, "reload").mockImplementation(() => {});
   try {

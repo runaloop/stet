@@ -231,7 +231,8 @@ export class App {
         void this.connect();
       },
       change: (_seq, events) => {
-        if (events.some((e) => e.type === "version.created" && e.role === "agent")) this.v.banner = (this.v.data.status?.versions ?? 0) + 1;
+        const created = events.findLast((e) => e.type === "version.created" && e.role === "agent");
+        if (created?.version != null) this.v.banner = created.version;
         this.reloadSoon();
       },
       store: () => this.reloadSoon(),
