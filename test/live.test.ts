@@ -205,3 +205,21 @@ test("eight sockets receive review events without holding up API requests, and r
     resumed?.close();
   }
 });
+
+test("the stream tells which version a version.created event made, and none for a comment", async () => {
+  const status = await (await api(`/api/review?review=${review}`)).json();
+  const s = new Socket(status.lastSeq);
+  try {
+    const thread = await (await api(`/api/threads?review=${review}`, { method: "POST", body: JSON.stringify({ path: "a.kt", start: 2, end: 2, at: String(status.versions), body: "which version", draft: false }) })).json();
+    type Change = { seq: number; events: { type: string; thread_id: number | null; version: number | null }[] };
+    const commented = await s.next<Change>("change", (d) => d.events.some((e) => e.type === "comment.published" && e.thread_id === thread.id));
+    expect(commented.events.every((e) => e.version === null)).toBe(true);
+
+    f.write("a.kt", lines(22));
+    await ok(stet(["version", "create"], { cwd: f.root }));
+    const made = await s.next<Change>("change", (d) => d.events.some((e) => e.type === "version.created"));
+    expect(made.events.find((e) => e.type === "version.created")).toMatchObject({ role: "agent", thread_id: null, version: status.versions + 1 });
+  } finally {
+    s.close();
+  }
+});
