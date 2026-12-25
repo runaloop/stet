@@ -210,16 +210,68 @@ describe("thread detail", () => {
     try {
       render(<ThreadDetailView id={7} />, host);
       await tick(80);
-      expect(host.querySelector('[data-code-state="replaced"]')!.textContent).toContain("Original commented lines replaced at v2");
+      expect(host.querySelector('[data-code-state="replaced"]')!.textContent).toContain("The commented code is no longer present in v2");
+      expect(host.querySelector('.thread-msgs')!.firstElementChild!.classList.contains('thread-code-notice')).toBe(true);
+      expect(host.querySelector('.code-area .thread-code-notice')).toBeNull();
       expect(host.querySelector('[data-side="old"]')!.textContent).toContain("v1 · original commented code");
       expect(host.querySelector('[data-side="new"]')!.textContent).toContain("v2 · selected version");
-      state.codeMode.value = "now";
+      host.querySelector<HTMLButtonElement>('[data-code-action="current"]')!.click();
       await tick(80);
-      expect(host.querySelector('[data-code-state="replaced"]')!.textContent).toContain("This is their replacement");
-      host.querySelector<HTMLButtonElement>('[data-code-state="replaced"] button')!.click();
+      expect(state.codeMode.value as string).toBe("now");
+      expect(state.selectedStep.value).toBeNull();
+      expect(host.querySelector('[data-code-state="replaced"]')!.textContent).toContain("replaced with different code");
+      host.querySelector<HTMLButtonElement>('[data-code-action="removal"]')!.click();
       expect(state.codeMode.value as string).toBe("diff");
-      expect(state.diffBase.value).toBe("then");
+      expect(state.diffBase.value).toBe("prev");
+      expect(state.selectedStep.value as number | null).toBe(1);
+      await tick(80);
+      state.codeMode.value = "then";
+      await tick(80);
+      expect(host.querySelector('[data-code-state="replaced"]')!.textContent).toContain("no longer present in v2");
     } finally { render(null, host); host.remove(); }
+  });
+
+  test("partial restoration keeps the discussion open and describes the remaining edit beside its comments", async () => {
+    const lines = Array.from({ length: 10 }, (_, i) => `option${i + 1}: ${i + 1}`);
+    const original = ["start", ...lines, "end"].join("\n");
+    const texts = { "options-original": original, "options-removed": ["start", ...lines.map((_, i) => `replacement${i + 1}: true`), "end"].join("\n"),
+      "options-partial": original.replace("option7: 7", "retryLimit: 7"), "options-restored": original };
+    respond = (url) => {
+      if (!url.startsWith('/api/blob')) return null;
+      const sha = new URL(url, 'http://x').searchParams.get('sha')!;
+      const contents = texts[sha as keyof typeof texts];
+      return contents ? Response.json({ sha, path: 'src/Options.ts', contents, exists: true, binary: false }) : null;
+    };
+    const d: ThreadDetail = { ...detail, thread: { ...detail.thread, status: 'open', range: { start: 2, end: 11 } },
+      timeline: Object.keys(texts).map((sha, i) => ({ ...detail.timeline[0]!, index: i, label: `v${i + 1}`, version: i + 1, sha, path: 'src/Options.ts', range: { start: 2, end: 11 }, state: i === 0 || i === 3 ? 'ok' : 'changed' })) };
+    state.route.value = { name: 'thread', id: 7 };
+    state.detail.value = d;
+    state.selectedStep.value = 2;
+    state.codeMode.value = 'diff';
+    calls.length = 0;
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    try {
+      render(<ThreadDetailView id={7} />, host);
+      await tick(80);
+      expect(host.querySelector('.thread-msgs > [data-code-state="partial"]')!.textContent).toContain('1 of 10 original lines changed or removed; 9 remain unchanged');
+      expect(host.querySelector('[data-code-state="replaced"]')).toBeNull();
+      expect(host.querySelector('[data-code-action="removal"]')).toBeNull();
+      host.querySelector<HTMLButtonElement>('[data-code-action="compare"]')!.click();
+      expect(state.diffBase.value).toBe('then');
+      expect(state.selectedStep.value).toBe(2);
+      state.selectedStep.value = 1;
+      await tick(80);
+      expect(host.querySelector('[data-code-state="replaced"]')).not.toBeNull();
+      state.selectedStep.value = 2;
+      await tick(80);
+      expect(host.querySelector('[data-code-state="partial"]')).not.toBeNull();
+      host.querySelector<HTMLButtonElement>('[data-code-action="current"]')!.click();
+      await tick(80);
+      expect(host.querySelector('.thread-code-notice')).toBeNull();
+      expect(state.detail.value!.thread.status).toBe('open');
+      expect(calls.some((c) => /^POST .*\/resolve/.test(c))).toBe(false);
+    } finally { render(null, host); host.remove(); respond = null; state.detail.value = detail; state.selectedStep.value = null; }
   });
 
   for (const reason of ["file-deleted", "lines-deleted", "ambiguous", "rewritten"] as const) {
@@ -230,7 +282,12 @@ describe("thread detail", () => {
       const loss = { index: 2, kind: "version" as const, label: "v3", sha: "s2", version: 3, state: "outdated" as const,
         method: null, path: null, range: null, excerpt: null, commentIds: [], reason };
       const d: ThreadDetail = { ...detail, thread: { ...detail.thread, status: "open", anchor: { ...detail.thread.anchor, state: "outdated", path: null, range: null, reason } },
-        timeline: [...detail.timeline, loss, { ...loss, index: 3, label: "v4", sha: "s3", version: 4, reason: "text-not-found" }], code: { ...detail.code, now: null } };
+        timeline: [...detail.timeline, loss, { ...loss, index: 3, label: "v4", sha: `current-${reason}`, version: 4, reason: "text-not-found" }], code: { ...detail.code, now: null } };
+      respond = (url) => {
+        if (url.startsWith('/api/blob') && new URL(url, 'http://x').searchParams.get('sha') === `current-${reason}` && reason === 'file-deleted') return Response.json({ sha: `current-${reason}`, path: 'src/a.kt', exists: false, binary: false, contents: null });
+        if (url.startsWith('/api/files')) return Response.json({ paths: ['src/a.kt', 'src/CurrentOptions.kt', 'src/nested/Elsewhere.kt', 'other/Unrelated.kt'] });
+        return null;
+      };
       state.route.value = { name: "thread", id: 7 };
       state.detail.value = d;
       state.selectedStep.value = null;
@@ -239,23 +296,39 @@ describe("thread detail", () => {
       try {
         render(<ThreadDetailView id={7} />, host);
         await tick(80);
-        expect(host.querySelector(".thread-code-notice")!.textContent).toContain(deleted ? "deleted at v3" : "Cannot locate");
+        expect(host.querySelector(".thread-code-notice")!.textContent).toContain(deleted ? "no longer present in v4" : "Cannot locate");
         expect(host.querySelector(".thread-code-notice")!.textContent).toContain("discussion is still open");
         expect(host.querySelector(".thread-code-absent")!.textContent).toContain("v4 · selected version");
         expect(host.querySelector(".historical-code")!.classList.contains(deleted ? "deleted" : "unlocated")).toBe(true);
         expect(host.querySelector('.historical-code [data-side="new"]')).toBeNull();
         expect(host.querySelector(".detail-head .line")!.textContent).toContain("originally L2 at v1");
-        if (!deleted) expect(host.querySelector(".thread-code-notice")!.textContent).toContain("Deletion is not confirmed");
+        if (!deleted) {
+          expect(host.querySelector(".thread-code-notice")!.textContent).toContain("Deletion is not confirmed");
+          expect(host.querySelector('[data-code-action="removal"]')).toBeNull();
+        }
         state.codeMode.value = "now";
         await tick(80);
-        expect(host.querySelector(".historical-code h4")!.textContent).toContain("History · v2");
+        expect(host.querySelector('.historical-code')).toBeNull();
+        expect(host.querySelector('.thread-current-code')!.getAttribute('data-current-code')).toBe(reason === 'file-deleted' ? 'absent' : 'file');
+        if (reason === 'file-deleted') expect([...host.querySelectorAll('.thread-current-files button')].map((e) => e.textContent)).toEqual(['CurrentOptions.kt']);
         state.codeMode.value = "then";
         await tick(80);
         expect(host.querySelector(".historical-code h4")!.textContent).toContain("History · v1");
+        if (deleted) {
+          expect(host.querySelector('[data-code-action="removal"]')!.textContent).toContain("v2 → v3");
+          host.querySelector<HTMLButtonElement>('[data-code-action="removal"]')!.click();
+          await tick(80);
+          expect(host.querySelector('.thread-code-absent')!.textContent).toContain("v3 · selected version");
+          expect(host.querySelector('.historical-code h4')!.textContent).toContain("History · v2");
+          host.querySelector<HTMLButtonElement>('[data-code-action="current"]')!.click();
+          await tick(80);
+          expect(host.querySelector('.thread-code-absent')!.textContent).toContain("v4 · selected version");
+          expect(host.querySelector('.historical-code')).toBeNull();
+        }
         expect(host.querySelector(".detail-head .head-actions")!.textContent).toContain("Resolve");
         expect(calls.some((c) => /^POST .*\/resolve/.test(c))).toBe(false);
         expect(state.detail.value!.thread.status).toBe("open");
-      } finally { render(null, host); host.remove(); state.detail.value = detail; state.codeMode.value = "diff"; }
+      } finally { render(null, host); host.remove(); respond = null; state.detail.value = detail; state.codeMode.value = "diff"; }
     });
   }
 

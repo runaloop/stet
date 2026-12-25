@@ -1,4 +1,5 @@
 import type { OutdatedReason, ThreadDetail, TimelineStepDto } from "../core/types.ts";
+import { rangeWasReplaced } from "./region.ts";
 
 export type DiffBase = "then" | "prev";
 
@@ -23,7 +24,7 @@ export function stateTone(state: string): "ok" | "info" | "warn" | "bad" {
   return "ok";
 }
 
-/** Keep the first loss's evidence: later steps cannot locate an anchor that was already lost. */
+/** Keep the first loss's evidence after the last known location, including after restoration. */
 export function missingThreadCode(detail: Pick<ThreadDetail, "timeline">, selected: number): {
   kind: "deleted" | "unlocated";
   at: TimelineStepDto;
@@ -32,10 +33,28 @@ export function missingThreadCode(detail: Pick<ThreadDetail, "timeline">, select
   const target = detail.timeline[selected];
   if (!target || (target.range && target.path)) return null;
   const before = detail.timeline.slice(0, selected + 1);
-  const firstLost = before.findIndex((s) => !s.range || !s.path);
+  const firstLost = before.findLastIndex((s) => s.range && s.path) + 1;
   const at = before[firstLost]!;
   const previous = before.slice(0, firstLost).reverse().find((s) => s.range && s.path) ?? detail.timeline[0]!;
   return { kind: at.reason === "file-deleted" || at.reason === "lines-deleted" ? "deleted" : "unlocated", at, previous };
+}
+
+/** The boundary of the current replacement, rather than an earlier removal followed by restoration. */
+export function replacementTransition(detail: Pick<ThreadDetail, "timeline">, selected: number, contents: readonly (string | null | undefined)[]): {
+  from: TimelineStepDto;
+  to: TimelineStepDto;
+} | null {
+  const original = contents[0];
+  const range = detail.timeline[0]?.range;
+  if (original == null || !range) return null;
+  for (let i = selected; i > 0; i--) {
+    const current = contents[i];
+    const previous = contents[i - 1];
+    // Missing or unreadable snapshots cannot prove which transition removed the code.
+    if (current == null || previous == null || !rangeWasReplaced(original, current, range)) return null;
+    if (!rangeWasReplaced(original, previous, range)) return { from: detail.timeline[i - 1]!, to: detail.timeline[i]! };
+  }
+  return null;
 }
 
 const OUTDATED: Record<OutdatedReason, string> = {

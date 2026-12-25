@@ -23,6 +23,19 @@ export function rangeWasReplaced(oldText: string, newText: string, range: LineRa
   );
 }
 
+/** Compare the original selection with its mapped location, including after the selection moved or was restored. */
+export function commentedLineChanges(oldText: string, newText: string, original: LineRange, current: LineRange): { changed: number; total: number; added: number } {
+  const fragment = (text: string, range: LineRange) => slice(text, range).split("\n").map((line) => line.trim()).join("\n") + "\n";
+  const before = fragment(oldText, original);
+  const after = fragment(newText, current);
+  const hunks = structuredPatch("source", "target", before, after, undefined, undefined, { context: 0 }).hunks;
+  return {
+    changed: hunks.reduce((n, h) => n + h.oldLines, 0),
+    total: original.end - original.start + 1,
+    added: hunks.reduce((n, h) => n + h.newLines, 0),
+  };
+}
+
 function patchOf(oldPath: string, newPath: string, hunks: readonly Hunk[]): string {
   const body = hunks.map((h) => `@@ -${h.oldStart},${h.oldLines} +${h.newStart},${h.newLines} @@\n${h.lines.join("\n")}`).join("\n");
   const rename = oldPath !== newPath ? `rename from ${oldPath}\nrename to ${newPath}\n` : "";

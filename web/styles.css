@@ -191,8 +191,15 @@ body.resizing iframe, body.resizing diffs-container { pointer-events: none; }
 .anno { padding: 2px 8px; }
 .thread-marker { font: 12px var(--sans); color: var(--accent); padding: 2px 0; }
 .thread-code-notice { padding: 10px 12px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--warn) 10%, var(--bg)); }
-.thread-code-notice.deleted { border-left: 4px solid var(--bad); background: color-mix(in srgb, var(--bad) 10%, var(--bg)); }
-.thread-code-notice.replaced, .thread-code-notice.unlocated { border-left: 4px solid var(--warn); }
+.thread-code-notice.deleted, .thread-code-notice.replaced { border-left: 4px solid var(--bad); background: color-mix(in srgb, var(--bad) 10%, var(--bg)); }
+.thread-code-notice.unlocated, .thread-code-notice.partial { border-left: 4px solid var(--warn); }
+.thread-msgs > .thread-code-notice { position: sticky; top: 0; z-index: 4; margin-bottom: 10px; border: 1px solid var(--border); border-left-width: 4px; border-radius: var(--radius); }
+.thread-msgs > .thread-code-notice.deleted, .thread-msgs > .thread-code-notice.replaced { border-left-color: var(--bad); }
+.thread-msgs > .thread-code-notice.partial, .thread-msgs > .thread-code-notice.unlocated { border-left-color: var(--warn); }
+.thread-msgs .msgs-head { top: var(--code-notice-height, 0px); }
+.thread-msgs .msg, .thread-msgs .new-line { scroll-margin-top: calc(12px + var(--msgs-head-height, 0px) + var(--code-notice-height, 0px)); }
+.thread-code-notice p { margin: 5px 0 0; color: var(--fg-soft); }
+.thread-code-links { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 8px; }
 .thread-version-headings { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); position: sticky; top: 0; z-index: 3; background: var(--bg-soft); border-bottom: 1px solid var(--border); font-size: 12px; font-weight: 600; }
 .thread-version-headings.single { grid-template-columns: minmax(0, 1fr); }
 .thread-version-headings > span { padding: 8px 10px; }
@@ -201,6 +208,9 @@ body.resizing iframe, body.resizing diffs-container { pointer-events: none; }
 .thread-version-headings > [data-side="historical"] { color: var(--fg-soft); }
 .thread-code-absent { padding: 14px; background: var(--bg-soft); border-bottom: 1px solid var(--border); }
 .thread-code-absent p { margin: 6px 0 0; color: var(--fg-soft); }
+.thread-current-files { padding: 14px; }
+.thread-current-files ul { margin: 8px 0 0; padding-left: 18px; max-height: 240px; overflow: auto; }
+.thread-current-files li { padding: 3px 0; }
 .historical-code { margin: 14px; border: 1px dashed var(--fg-soft); border-radius: var(--radius); background: var(--bg-soft); }
 .historical-code.deleted { border-color: var(--bad); }
 .historical-code h4 { margin: 10px 12px 4px; }
