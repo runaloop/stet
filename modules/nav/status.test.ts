@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { forModule } from "../../test/helpers/modules.ts";
 import { Engine } from "./engine.ts";
-import { status } from "./status.ts";
+import { detectNavigation, status } from "./status.ts";
 import { stubTool } from "./stub/tool.ts";
 
 const { describe } = forModule("nav");
@@ -27,6 +27,23 @@ afterEach(() => {
 const engine = () => new Engine({ tool: stub.tool, grammars: stub.grammars, dataHome: stub.dataHome, home: join(dir, "home"), tmp: join(dir, "tmp") });
 
 describe("what the machine has, as `stet nav status` says it", () => {
+  test("auto shares probes, skips a broken grammar and notices when that grammar is replaced", async () => {
+    const e = engine();
+    const detect = detectNavigation(() => e);
+    const log = join(dir, "probes");
+    process.env.STUB_LOG = log;
+    process.env.STUB_BAD = "typescript.so";
+    expect(await Promise.all([detect(), detect()])).toEqual([true, true]);
+    expect(await detect()).toBe(true);
+    expect(readFileSync(log, "utf8").match(/^start \w+/gm)).toEqual(["start typescript", "start tsx"]);
+
+    for (const lang of ["tsx", "javascript", "python", "kotlin"]) unlinkSync(join(stub.grammars, `${lang}.so`));
+    expect(await detect()).toBe(false);
+    delete process.env.STUB_BAD;
+    writeFileSync(join(stub.grammars, "typescript.so"), "rebuilt");
+    expect(await detect()).toBe(true);
+  });
+
   test("the tool, each grammar of the languages with rules tried with a small file, and the grammars of the others", async () => {
     const s = await status(engine());
     expect(s.tool).toEqual({ path: stub.tool, version: "0.26.9", loadsGrammar: true, asked: stub.tool });

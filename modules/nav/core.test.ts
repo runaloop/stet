@@ -1,5 +1,5 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ok, stet } from "../../test/helpers/cli.ts";
 import { Fixture } from "../../test/helpers/fixture.ts";
@@ -9,9 +9,9 @@ import { sampleText, stubTool } from "./stub/tool.ts";
 
 const { describe: suite } = forModule("nav");
 
-describe("stet nav, the commands", () => {
+suite("stet nav, the commands", () => {
   const f = new Fixture("stet-nav-cli-");
-  const tools = mkdtempSync(join(f.root, "..", "stet-nav-tools-"));
+  const tools = realpathSync(mkdtempSync(join(f.root, "..", "stet-nav-tools-")));
   const stub = stubTool(tools, ["typescript", "tsx", "javascript", "python", "kotlin"]);
   const env = { STET_TREE_SITTER: stub.tool, STET_GRAMMARS: stub.grammars, XDG_DATA_HOME: stub.dataHome };
   const cwd = f.root;
@@ -40,7 +40,23 @@ describe("stet nav, the commands", () => {
     rmSync(tools, { recursive: true, force: true });
   });
 
-  test("off by default: both commands say so, and how to switch the module on", async () => {
+  test("auto needs a tool and a working grammar, but status still explains missing dependencies", async () => {
+    const def = ["nav", "def", "src/app.ts:7", "--name", "helper"];
+    const missing = { ...env, STET_TREE_SITTER: join(tools, "missing") };
+    expect((await ok(stet(["config", "get", "modules.nav"], { cwd, env }))).value).toBeNull();
+    expect((await ok(stet(["nav", "status"], { cwd, env: missing }))).problem.code).toBe("no_tool");
+    for (const host of [missing, { ...env, STUB_NO_LIB: "1" }, { ...env, STET_GRAMMARS: stub.dataHome }]) {
+      expect(error(await stet(def, { cwd, env: host })).message).toContain("module, which is off");
+    }
+    expect((await ok(stet(def, { cwd, env }))).words[0].targets[0].path).toBe("src/util.ts");
+    expect((await ok(stet(["config", "get", "modules.nav"], { cwd, env }))).value).toBeNull();
+    await ok(stet(["config", "set", "modules.nav", "on"], { cwd, env }));
+    expect((await stet(def, { cwd, env: missing })).json.problem.code).toBe("no_tool");
+    await ok(stet(["config", "set", "modules.nav", "--unset"], { cwd, env }));
+  });
+
+  test("explicit off wins even when both dependencies are present", async () => {
+    await ok(stet(["config", "set", "modules.nav", "off"], { cwd, env }));
     for (const args of [["nav", "status"], ["nav", "def", "src/app.ts:7", "--name", "helper"]]) {
       const r = await stet(args, { cwd, env });
       expect([r.code, error(r).code, error(r).message]).toEqual([1, "usage", `stet ${args.slice(0, 2).join(" ")} belongs to the nav module, which is off in this repository: stet config set modules.nav on`]);
@@ -48,7 +64,8 @@ describe("stet nav, the commands", () => {
     const help = await stet(["--help"], { cwd, env, json: false });
     expect(help.stdout).toContain("nav def <path>:<line> [--name <name>] [--at <ref>]");
     expect(help.stdout).toContain("nav status");
-    await ok(stet(["config", "set", "modules.nav", "on"], { cwd, env }));
+    expect(help.stdout.replace(/\s+/g, " ")).toContain("modules.nav (auto or on or off:");
+    await ok(stet(["config", "set", "modules.nav", "auto"], { cwd, env }));
   });
 
   test("stet nav status: the tool, the directories and each grammar", async () => {
@@ -110,7 +127,9 @@ describe("stet nav, the commands", () => {
   });
 
   test("the server serves the module under /api/nav while it is on, and refuses it while it is off", async () => {
-    proc = Bun.spawn(["bun", join(import.meta.dir, "..", "..", "src", "cli.ts"), "serve", "--json"], { cwd, env: { ...process.env, ...env }, stdout: "pipe", stderr: "pipe" });
+    const host = stubTool(join(tools, "server"), ["go", "kotlin"]);
+    const serverEnv = { ...process.env, ...env, STET_GRAMMARS: host.grammars, STUB_BAD: "kotlin.so" };
+    proc = Bun.spawn(["bun", join(import.meta.dir, "..", "..", "src", "cli.ts"), "serve", "--json"], { cwd, env: serverEnv, stdout: "pipe", stderr: "pipe" });
     const reader = (proc.stdout as ReadableStream<Uint8Array>).getReader();
     const { value } = await reader.read();
     reader.releaseLock();
@@ -118,6 +137,11 @@ describe("stet nav, the commands", () => {
     base = `http://127.0.0.1:${info.port}`;
     token = info.url.split("token=")[1];
 
+    const modules = async () => ((await (await api("/api/review")).json()) as { ui: { modules: string[] } }).ui.modules;
+    expect(await modules()).not.toContain("nav");
+    expect((await api("/api/nav/status")).status).toBe(400);
+    writeFileSync(join(host.grammars, "typescript.so"), "");
+    expect(await modules()).toContain("nav");
     const state = await api("/api/nav/status");
     expect(state.status).toBe(200);
     expect(((await state.json()) as { tool: { version: string }; grammars: unknown[] }).tool.version).toBe("0.26.9");
@@ -125,14 +149,16 @@ describe("stet nav, the commands", () => {
     expect(((await defs.json()) as { words: { targets: { path: string }[] }[] }).words[0]!.targets[0]!.path).toBe("src/util.ts");
     expect((await api(`/api/nav/defs?sha=zz&path=src/app.ts&line=7`)).status).toBe(400);
     expect((await fetch(`${base}/api/nav/defs?sha=${sha}&path=src/app.ts&line=7`)).status).toBe(401);
-    expect(((await (await api("/api/review")).json()) as { ui: { modules: string[] } }).ui.modules).toEqual(["images", "nav"]);
+    rmSync(join(host.grammars, "typescript.so"));
+    expect(await modules()).not.toContain("nav");
+    writeFileSync(join(host.grammars, "typescript.so"), "");
 
     await ok(stet(["config", "set", "modules.nav", "off"], { cwd, env }));
     const off = await api(`/api/nav/defs?sha=${sha}&path=src/app.ts&line=7&name=helper`);
     expect(off.status).toBe(400);
     expect(((await off.json()) as { error: { code: string; message: string } }).error).toEqual({ code: "usage", message: "GET /api/nav/defs belongs to the nav module, which is off in this repository: stet config set modules.nav on" });
     expect((await api("/api/nav/status")).status).toBe(400);
-    expect(((await (await api("/api/review")).json()) as { ui: { modules: string[] } }).ui.modules).toEqual(["images"]);
+    expect(await modules()).not.toContain("nav");
     await ok(stet(["config", "set", "modules.nav", "on"], { cwd, env }));
     expect((await api("/api/nav/status")).status).toBe(200);
   });

@@ -13,7 +13,7 @@ import type { Intent, ResolveReason, ReviewRow, Verdict } from "../core/store/db
 import { gitState } from "../core/gitstate.ts";
 import { requireGuide } from "../core/guide.ts";
 import type { ModuleSpec } from "../core/module.ts";
-import { actionOf, actionsOf, built, enabled } from "../core/modules.ts";
+import { actionOf, actionsOf, activeModules, built } from "../core/modules.ts";
 import type { Watcher } from "./watch.ts";
 
 /** The "now" the server pinned for a review, and when it took it. */
@@ -145,7 +145,7 @@ route("GET", "/api/review", async (s, _req, url) => {
   const pinnedNowAt = pin?.at ?? null;
   const status = await svc.status(s.ctx, r, { pinnedNow: now });
   const actions = actionsOf(s.ctx, s.modules).map((a) => ({ id: a.id, label: a.label, command: a.command, where: a.where }));
-  const ui = { config: uiConfig(s.ctx), modules: enabled(s.ctx, s.modules).map((m) => m.id), actions };
+  const ui = { config: uiConfig(s.ctx), modules: (await activeModules(s.ctx, s.modules)).map((m) => m.id), actions };
   const rows = svc.versionRows(s.ctx, r.id);
   const versionsList = await Promise.all(
     rows.map(async (v, i) => ({ ...svc.versionDto(v), files: await svc.filesBetween(s.ctx, i > 0 ? rows[i - 1]!.snapshot : await baseOf(s, r, v.snapshot), v.snapshot) })),
@@ -483,7 +483,7 @@ async function moduleRoute(s: ServerState, req: Request, url: URL): Promise<Resp
   const modules = s.modules ?? built();
   const owner = m ? modules.find((x) => x.id === m[1] && x.routes?.length) : undefined;
   if (!owner || !m) return null;
-  if (!enabled(s.ctx, modules).includes(owner)) {
+  if (!(await activeModules(s.ctx, modules)).includes(owner)) {
     return answer(() => {
       throw usage(`${req.method} ${url.pathname} belongs to the ${owner.id} module, which is off in this repository: stet config set modules.${owner.id} on`);
     });

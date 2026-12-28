@@ -174,7 +174,12 @@ you left it.
 
 ## Go to the definition (experimental)
 
-With `stet config set modules.nav on`, a name in code can be followed to where it is declared: `gd` on the Changes
+By default (`modules.nav auto`), the server enables navigation when tree-sitter can parse a sample with at least
+one supported grammar. Reload the page after installing the first grammar. Use `stet config set modules.nav off`
+to skip detection or `stet config set modules.nav on` to keep the keys available even with no working grammar.
+Return to automatic detection with `stet config set modules.nav auto`.
+
+A name in code can be followed to where it is declared: `gd` on the Changes
 page and in the code of a thread's page, for the selected name, else the name under the pointer, else the name last
 clicked, else the names of the cursor line (several that are declared somewhere: a choice lists them, each with its place and how it was found);
 `Ctrl+click` (`Cmd+click` on a Mac) on a name wherever code is shown: the diff, a thread's code, a preview, so that

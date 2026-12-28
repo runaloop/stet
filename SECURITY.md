@@ -37,7 +37,9 @@ Installing or using this increment does not install hooks, credentials, OS accou
 - The editor command for the "Editor" button comes from `STET_EDITOR` in the server's environment, never from
   the repository: anything the agent can write there must not become a command that runs when you click.
   No shell is involved in running it.
-- The `nav` module (off by default) runs the `tree-sitter` CLI for a lookup. The executable is `tree-sitter` on the
+- In the default `auto` mode, opening a review can run the `tree-sitter` CLI to parse a built-in sample.
+  A grammar is native code loaded by that child process. Set `modules.nav` to `off` to skip detection and lookups.
+  The executable is `tree-sitter` on the
   server's `PATH` or the one `STET_TREE_SITTER` names in the server's environment; its grammars are those of
   `STET_GRAMMARS`, Neovim's and Helix's directories and stet's own `~/.local/share/stet/grammars`, never anything
   in the repository.

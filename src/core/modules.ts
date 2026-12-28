@@ -10,14 +10,25 @@ export const built = (): readonly ModuleSpec[] => MODULES;
 
 export const isBuilt = (id: string): boolean => MODULES.some((m) => m.id === id);
 
-/** The modules of `from` that are on in the repository: `modules.<id>` not `off`, and every module they need on too. */
-export function enabled(ctx: Ctx, from: readonly ModuleSpec[] = MODULES): ModuleSpec[] {
+/** Only the page, module routes and module commands need host checks. Listing files or settings must never run tools. */
+export async function activeModules(ctx: Ctx, from: readonly ModuleSpec[] = MODULES, command?: string): Promise<ModuleSpec[]> {
+  const detected = new Set<ModuleSpec>();
+  for (const m of from) {
+    if (!m.detect || (ctx.store.meta(`modules.${m.id}`) ?? m.default) !== "auto") continue;
+    if (await m.detect(command)) detected.add(m);
+  }
+  return enabled(ctx, from, detected);
+}
+
+/** A module needs both its own switch and every module it depends on. */
+export function enabled(ctx: Ctx, from: readonly ModuleSpec[] = MODULES, detected?: ReadonlySet<ModuleSpec>): ModuleSpec[] {
   const memo = new Map<string, boolean>();
   const on = (m: ModuleSpec): boolean => {
     const known = memo.get(m.id);
     if (known !== undefined) return known;
     memo.set(m.id, false);
-    const switched = (ctx.store.meta(`modules.${m.id}`) ?? m.default) === "on";
+    const mode = ctx.store.meta(`modules.${m.id}`) ?? m.default;
+    const switched = mode === "on" || (mode === "auto" && detected?.has(m) === true);
     const result = switched && (m.needs ?? []).every((id) => {
       const need = from.find((x) => x.id === id);
       return need !== undefined && on(need);

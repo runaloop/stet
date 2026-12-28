@@ -26,4 +26,6 @@
 | A route of a module is served after the core's own routes did not match, with parameters and errors as the core's | [api](../src/server/api.ts), `moduleRoute`; [module](../src/core/module.ts), `ModuleSpec.routes`; [tests](../test/modules.test.ts), a module's endpoints |
 | A route of a module that is off names the setting that switches it on; a build without the module has no such route | [api](../src/server/api.ts), `moduleRoute`; [tests](../test/modules.test.ts), a module's endpoints |
 
+The [automatic navigation change](changes/auto-enable-code-navigation/proposal.md) replaces the manual default with a check for a working tree-sitter grammar.
+
 The [illustrated guide change](changes/refresh-illustrated-guides/proposal.md) tracks documentation and Firefox scenarios for the review workflow. The code navigation change is archived: [its proposal](changes/archive/2026-12-24-add-code-navigation/proposal.md), with its design and tasks.
