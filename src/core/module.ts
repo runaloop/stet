@@ -13,7 +13,9 @@ export interface ModuleSpec {
   /** What it adds, in a few words: `stet --help` describes `modules.<id>` with it. */
   label: string;
   /** Whether it is on in a repository that never set `modules.<id>`. */
-  default: "on" | "off";
+  default: "on" | "off" | "auto";
+  /** Check the host for the page, routes and CLI commands. Only modules with this check accept auto. */
+  detect?(command?: string): Promise<boolean>;
   experimental?: true;
   /** Modules it cannot work without: it is on only while they are, and a build that has it must have them. */
   needs?: string[];

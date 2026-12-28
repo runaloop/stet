@@ -167,7 +167,7 @@ describe("threads on an area of an image", () => {
   });
 
   test("switched off in the repository: no pictures in the compare, no area comments, the area threads still print", async () => {
-    expect((await (await api("/api/review")).json()).ui.modules).toEqual(["images"]);
+    expect((await (await api("/api/review")).json()).ui.modules).toContain("images");
     const area = (await ok(stet(["threads", "list", "--status", "all"], { cwd: f.root }))).find((x: { region: unknown }) => x.region) as { id: number };
     const fromPage = await api("/api/config", { method: "POST", body: JSON.stringify({ key: "modules.images", value: "off" }) });
     expect((await fromPage.json()).error.code).toBe("forbidden");
@@ -178,7 +178,7 @@ describe("threads on an area of an image", () => {
       const r = await stet(["comment", "add", "--file", "img/new.png", "--region", "0,0,5,5", "--body", "x"], reviewer);
       expect(r.code).not.toBe(0);
       expect(r.stderr + r.stdout).toContain("'img/new.png' is not an image this build comments on");
-      expect((await (await api("/api/review")).json()).ui.modules).toEqual([]);
+      expect((await (await api("/api/review")).json()).ui.modules).not.toContain("images");
       const cmp = await (await api("/api/compare?from=base&to=1")).json();
       expect(cmp.files.find((x: { path: string }) => x.path === "img/card.png").image).toBeUndefined();
       const d = await ok(stet(["thread", "show", String(area.id)], { cwd: f.root }));
@@ -186,6 +186,6 @@ describe("threads on an area of an image", () => {
     } finally {
       await ok(stet(["config", "set", "modules.images", "--unset"], { cwd: f.root }));
     }
-    expect((await (await api("/api/review")).json()).ui.modules).toEqual(["images"]);
+    expect((await (await api("/api/review")).json()).ui.modules).toContain("images");
   });
 });

@@ -17,7 +17,7 @@ import { unifiedPatch } from "../core/diff.ts";
 import { builtConfig, configKey, configValue } from "../core/config.ts";
 import { guideMarkdown, parseGuide, requireGuide } from "../core/guide.ts";
 import type { HelpSection, ModuleSpec } from "../core/module.ts";
-import { actionOf, built, commandsOf, enabled } from "../core/modules.ts";
+import { actionOf, activeModules, built, commandsOf } from "../core/modules.ts";
 import * as svc from "../core/service.ts";
 import type { Intent, ResolveReason } from "../core/store/db.ts";
 import type { SubmittedDto } from "../core/types.ts";
@@ -777,7 +777,7 @@ export async function main(argv: string[], modules: readonly ModuleSpec[] = buil
     return 0;
   }
   const owner = commands[name] ? null : own.find((c) => c.command.name === name)!.module;
-  if (owner && !enabled(await contextOf(p), modules).includes(owner)) {
+  if (owner && !(await activeModules(await contextOf(p), modules, name)).includes(owner)) {
     throw usage(`stet ${name} belongs to the ${owner.id} module, which is off in this repository: stet config set modules.${owner.id} on`);
   }
   const code = await cmd.run(p);

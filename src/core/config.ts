@@ -40,7 +40,8 @@ export const CORE_CONFIG: ConfigKeySpec[] = [
 /** `modules.<id>`: whether a module of this build is on in the repository. */
 export function switchOf(m: ModuleSpec): ConfigKeySpec {
   const tag = m.experimental ? " (experimental)" : "";
-  return { key: `modules.${m.id}`, values: ["on", "off"], default: m.default, help: `on or off: ${m.label}${tag}; default ${m.default}`, ui: false, scope: "repo" };
+  const values = m.detect ? ["auto", "on", "off"] : ["on", "off"];
+  return { key: `modules.${m.id}`, values, default: m.default, help: `${values.join(" or ")}: ${m.label}${tag}; default ${m.default}`, ui: false, scope: "repo" };
 }
 
 /** Every setting this build knows of, for `stet --help`: modules that are off in a repository still list theirs. */

@@ -5,11 +5,12 @@ import type { CommandSpec, ModuleRoute, ModuleSpec } from "../../src/core/module
 import { definitionsIn, type DefsDto } from "./defs.ts";
 import { Engine } from "./engine.ts";
 import { describe, NavProblem } from "./problems.ts";
-import { status, type NavStatusDto } from "./status.ts";
+import { detectNavigation, status, type NavStatusDto } from "./status.ts";
 
 let shared: Engine | null = null;
 /** The engine of this process; it reads the environment the first time it is asked for. */
 const engine = (): Engine => (shared ??= new Engine());
+const available = detectNavigation(engine);
 
 /** A name as a language lets one be written. */
 const NAME = /^[\p{L}_$][\p{L}\p{N}_$#]{0,127}$/u;
@@ -115,7 +116,8 @@ const navDef: CommandSpec = {
 export default {
   id: "nav",
   label: "go to the definition of a name with tree-sitter (gd, Ctrl+click)",
-  default: "off",
+  default: "auto",
+  detect: async (command) => command === navStatus.name || ((!command || command === navDef.name) && await available()),
   experimental: true,
   routes: [defs, state],
   cli: [navStatus, navDef],

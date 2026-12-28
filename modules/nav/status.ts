@@ -1,10 +1,41 @@
 import { partsOf } from "./defs.ts";
-import type { Engine } from "./engine.ts";
-import { KNOWN, LANGS } from "./langs.ts";
+import type { Engine, Grammar } from "./engine.ts";
+import { KNOWN, LANGS, type Lang } from "./langs.ts";
 import { NavProblem, describe } from "./problems.ts";
 import type { GrammarStatus, NavStatusDto, Problem } from "./types.ts";
 
 export type { GrammarStatus, NavStatusDto };
+
+function probe(engine: Engine, lang: Lang, grammar: Grammar) {
+  return engine.parse(grammar, lang.id, "probe", `${lang.title} probe`, new TextEncoder().encode(lang.probe));
+}
+
+/** A broken grammar must not start another child on every pointer movement. Keep one result per language. */
+export function detectNavigation(getEngine: () => Engine) {
+  const checks = new Map<string, { key: string; loads: Promise<boolean> }>();
+  return async () => {
+    const engine = getEngine();
+    const tool = engine.tool();
+    if (!tool) return false;
+    for (const lang of LANGS) {
+      const grammar = engine.grammar(lang.id);
+      if (!grammar) continue;
+      const key = JSON.stringify([tool, grammar]);
+      let check = checks.get(lang.id);
+      if (check?.key !== key) {
+        const loads = engine.describe(tool).then(async ({ loadsGrammar }) => {
+          if (!loadsGrammar) return false;
+          await probe(engine, lang, grammar);
+          return true;
+        }).catch(() => false);
+        check = { key, loads };
+        checks.set(lang.id, check);
+      }
+      if (await check.loads) return true;
+    }
+    return false;
+  };
+}
 
 /** The tree-sitter of the machine, the directories looked in and what was found in them. */
 export async function status(engine: Engine): Promise<NavStatusDto> {
@@ -23,7 +54,7 @@ export async function status(engine: Engine): Promise<NavStatusDto> {
       const base: GrammarStatus = { language: lang.id, title: lang.title, file: g?.file ?? null, loads: null, error: null };
       if (!g || !tool?.loadsGrammar) return base;
       try {
-        await engine.parse(g, lang.id, "probe", `${lang.title} probe`, new TextEncoder().encode(lang.probe));
+        await probe(engine, lang, g);
         return { ...base, loads: true };
       } catch (e) {
         return { ...base, loads: false, error: e instanceof NavProblem ? describe(new NavProblem(e.code, { ...partsOf(engine), ...e.parts })).message : String(e) };

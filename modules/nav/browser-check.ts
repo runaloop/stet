@@ -90,7 +90,6 @@ run(repo, ["git", "add", "-A"]);
 run(repo, ["bun", CLI, "init", "--staged", "--json"]);
 run(repo, ["bun", CLI, "version", "create", "--json"]);
 run(repo, ["bun", CLI, "comment", "add", "--file", "src/app.ts", "--range", "5-6", "--at", "1", "--body", "check what main returns", "--as", "reviewer", "--json"]);
-run(repo, ["bun", CLI, "config", "set", "modules.nav", "on"]);
 
 let server: Subprocess<"ignore", "pipe", "ignore"> | undefined;
 let firefox: Subprocess<"ignore", "ignore", "pipe"> | undefined;

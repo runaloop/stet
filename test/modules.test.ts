@@ -4,7 +4,7 @@ import { help, main } from "../src/cli/commands.ts";
 import { builtConfig, configKeys, configValue, switchOf } from "../src/core/config.ts";
 import { notFound, openContext, type Ctx } from "../src/core/context.ts";
 import type { ModuleSpec } from "../src/core/module.ts";
-import { commandsOf, enabled, kindOf, orderPresets } from "../src/core/modules.ts";
+import { activeModules, commandsOf, enabled, kindOf, orderPresets } from "../src/core/modules.ts";
 import { handleApi, type ServerState } from "../src/server/api.ts";
 import { available, lists, withoutArg } from "../scripts/modules.ts";
 import { ok, stet } from "./helpers/cli.ts";
@@ -28,6 +28,17 @@ describe("which modules are on", () => {
   test("a module is on by its default until the repository sets modules.<id>", () => {
     expect(enabled(ctxWith({}), [notes, lab]).map((m) => m.id)).toEqual(["notes"]);
     expect(enabled(ctxWith({ "modules.notes": "off", "modules.lab": "on" }), [notes, lab]).map((m) => m.id)).toEqual(["lab"]);
+  });
+
+  test("only auto runs a host check, and only modules with a check accept it", async () => {
+    let attempts = 0;
+    const optional: ModuleSpec = { ...lab, default: "auto", detect: async () => ++attempts > 1 };
+    expect(() => configValue(switchOf(notes), "auto")).toThrow("modules.notes takes on or off");
+    expect(await activeModules(ctxWith({ "modules.lab": "off" }), [optional])).toEqual([]);
+    expect(await activeModules(ctxWith({ "modules.lab": "on" }), [optional])).toEqual([optional]);
+    expect(attempts).toBe(0);
+    expect(await activeModules(ctxWith({}), [optional])).toEqual([]);
+    expect(await activeModules(ctxWith({ "modules.lab": "auto" }), [optional])).toEqual([optional]);
   });
 
   test("a module is on only while every module it needs is built and on", () => {
