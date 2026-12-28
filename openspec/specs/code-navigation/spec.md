@@ -1,7 +1,7 @@
 # code-navigation Specification
 
 ## Purpose
-Follow a name to its definition in the tree of the version on screen, with the tree-sitter installed on the machine: an experiment as a module that is off until a repository switches it on.
+Follow a name to its definition in the tree of the version on screen. By default, navigation is available when Tree-sitter can parse a sample with a supported grammar.
 
 ## Requirements
 
@@ -210,11 +210,28 @@ With the module on, `gu` in the Changes page and in a thread's code SHALL find w
 - **WHEN** `stet nav def web/keys.ts:438 --name findUsages` finds one declaration
 - **THEN** it exits 0 and prints the path, line and kind of that declaration
 
-### Requirement: Off until switched on
+### Requirement: Automatic code navigation
 
-The module SHALL be off in a repository that never set `modules.nav`. While it is off, the page SHALL NOT bind `gd` or the modified click, `stet nav status` and `stet nav def` SHALL refuse with the command that switches it on, and its endpoints SHALL not be served. A build made with `--without nav` SHALL have none of it.
+Stet SHALL treat an unset `modules.nav` as `auto`. In this mode it SHALL enable navigation when
+tree-sitter can load and parse a sample with at least one grammar for which stet has definition rules.
+It SHALL keep `stet nav status` available for diagnosis and SHALL NOT write the detected result to the repository.
+A build without the module SHALL omit its settings, commands and routes.
 
-#### Scenario: The module is off
+#### Scenario: A working grammar
 
-- **WHEN** the reader presses `gd` in a repository where the module is off
-- **THEN** nothing happens and `?` does not list the key
+- **WHEN** tree-sitter can parse Kotlin and the repository has no navigation setting
+- **THEN** the review offers navigation, the endpoints answer and `stet nav def` can follow Kotlin names
+
+#### Scenario: No usable grammar
+
+- **WHEN** the tool is missing, cannot load grammars, or no supported grammar works
+- **THEN** the review omits the keys and marks, the module endpoints and definition command refuse requests, and `stet nav status` still reports the environment
+
+#### Scenario: Override detection
+
+- **WHEN** the repository explicitly sets `off`
+- **THEN** no detection runs and both navigation commands and endpoints refuse requests
+- **WHEN** the repository sets `on`
+- **THEN** navigation stays available even if a lookup must explain a missing dependency
+- **WHEN** the repository sets `auto` or unsets the setting
+- **THEN** the next review load uses detection again
